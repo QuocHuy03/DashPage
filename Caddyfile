@@ -1,0 +1,25 @@
+# Doi thanh domain that de Caddy tu xin chung chi HTTPS.
+# Dang thu nghiem thi de :80 nhu duoi.
+:80 {
+	encode gzip zstd
+
+	# API va frontend CUNG mot origin -> khong CORS, khong cau hinh domain thu hai.
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle /health {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		# SPA: moi duong dan khong phai file deu tra index.html cho router xu ly.
+		try_files {path} /index.html
+		file_server
+	}
+
+	# File co ma bam trong ten thi cache lau duoc; index.html thi khong.
+	@hashed path /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	header /index.html Cache-Control "no-cache"
+}

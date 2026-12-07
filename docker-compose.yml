@@ -1,0 +1,84 @@
+# Deploy mot may: Postgres + API + Caddy phuc vu ban build frontend.
+#
+# Caddy phuc vu frontend/dist VA proxy /api sang backend tren CUNG mot origin,
+# nen khong co CORS, khong co cau hinh domain thu hai, va cookie/token khong
+# bi chan boi trinh duyet.
+#
+#   cp backend/.env.example backend/.env   # sua SECRET_KEY va FERNET_KEY
+#   cd frontend && npm ci && npm run build
+#   docker compose up -d
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dashpage
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-doi-mat-khau-nay}
+      POSTGRES_DB: dashpage
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # API cho den khi Postgres that su nhan ket noi, khong chi den khi
+      # container chay — khoi phai doan tai sao migration that bai luc khoi dong.
+      test: ["CMD-SHELL", "pg_isready -U dashpage -d dashpage"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://dashpage:${POSTGRES_PASSWORD:-doi-mat-khau-nay}@db:5432/dashpage
+      ENABLE_SCHEDULER: "1"
+      ENV: production
+      DEBUG: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./frontend/dist:/srv:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+  # Sao luu hang ngay, giu 14 ban. Khong co backup thi mot lenh xoa nham la
+  # mat ca lich su luong.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-doi-mat-khau-nay}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: >
+      sh -c 'while true; do
+        pg_dump -h db -U dashpage dashpage | gzip > /backups/dashpage-$$(date +%%Y%%m%%d-%%H%%M).sql.gz;
+        find /backups -name "dashpage-*.sql.gz" -mtime +14 -delete;
+        sleep 86400;
+      done'
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,701 @@
+import { useMemo, useState } from "react"
+import { useSearchParams } from "react-router"
+import { useQuery } from "@tanstack/react-query"
+import {
+  CheckCircle2,
+  Copy,
+  Film,
+  Image,
+  Link2,
+  MoreHorizontal,
+  Plus,
+  Send,
+  ShieldAlert,
+  Upload,
+  XCircle,
+} from "lucide-react"
+import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { PageHeader } from "@/components/common/page-header"
+import { DataTable } from "@/components/common/data-table"
+import { PostStatusBadge } from "@/components/common/status-badge"
+import { useAction } from "@/hooks/use-action"
+import { POST_STATUS_LABEL } from "@/lib/labels"
+import { ds } from "@/lib/data-source"
+import { qk } from "@/lib/query"
+import type { DtColumn } from "@/lib/table"
+import { date, n, nc, relative } from "@/lib/format"
+import { atLeast, useAuth } from "@/stores/auth"
+import type { Post, PostStatus } from "@/types"
+
+const FB_WRAP = "https://l.facebook.com/l.php?u="
+
+interface EditorInitial {
+  title: string
+  fanpageTitle: string
+  body: string
+  thumb: string
+  fanpageId: string
+  cloakedId: string
+  publishType: string
+  scheduledAt: string
+  fcText: string
+  fcLink: string
+}
+
+const EMPTY_INITIAL: EditorInitial = {
+  title: "",
+  fanpageTitle: "",
+  body: "",
+  thumb: "",
+  fanpageId: "",
+  cloakedId: "",
+  publishType: "auto",
+  scheduledAt: "",
+  fcText: "",
+  fcLink: "",
+}
+
+function toInitial(d: Record<string, unknown>): EditorInitial {
+  return {
+    title: String(d.title ?? ""),
+    fanpageTitle: String(d.fanpage_title ?? ""),
+    body: String(d.body ?? ""),
+    thumb: String(d.thumbnail_url ?? ""),
+    fanpageId: d.fanpage_id ? String(d.fanpage_id) : "",
+    cloakedId: d.cloaked_domain_id ? String(d.cloaked_domain_id) : "",
+    publishType: String(d.publish_type ?? "auto"),
+    scheduledAt: d.scheduled_at ? String(d.scheduled_at).slice(0, 16) : "",
+    fcText: String(d.first_comment_text ?? ""),
+    fcLink: String(d.first_comment_link ?? ""),
+  }
+}
+
+/**
+ * Form that su. State khoi tao MOT LAN tu props initial — khong co effect bom
+ * state, nen khong co nhip nao hien form rong roi nhay sang form co du lieu.
+ */
+function PostForm({
+  postId,
+  initial,
+  onClose,
+}: {
+  postId: number | null
+  initial: EditorInitial
+  onClose: () => void
+}) {
+  const editing = postId !== null
+  const [title, setTitle] = useState(initial.title)
+  const [fanpageTitle, setFanpageTitle] = useState(initial.fanpageTitle)
+  const [body, setBody] = useState(initial.body)
+  const [thumb, setThumb] = useState(initial.thumb)
+  const [fanpageId, setFanpageId] = useState(initial.fanpageId)
+  const [cloakedId, setCloakedId] = useState(initial.cloakedId)
+  const [publishType, setPublishType] = useState(initial.publishType)
+  const [scheduledAt, setScheduledAt] = useState(initial.scheduledAt)
+  const [fcText, setFcText] = useState(initial.fcText)
+  const [fcLink, setFcLink] = useState(initial.fcLink)
+
+  const pages = useQuery({ queryKey: qk.fanpages(), queryFn: () => ds.fanpages() })
+  const cloaked = useQuery({ queryKey: qk.cloaked, queryFn: ds.cloakedDomains })
+
+  const payload = () => ({
+    title,
+    fanpage_title: fanpageTitle || null,
+    body,
+    fanpage_id: fanpageId ? Number(fanpageId) : null,
+    cloaked_domain_id: cloakedId ? Number(cloakedId) : null,
+    thumbnail_url: thumb || null,
+    publish_type: publishType,
+    scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
+    first_comment_text: fcText || null,
+    first_comment_link: fcLink || null,
+  })
+
+  const save = useAction({
+    run: () =>
+      postId !== null ? ds.updatePost(postId, payload()) : ds.createPost(payload()),
+    success: editing ? "Đã lưu bài." : "Đã tạo bài nháp.",
+    invalidate: [qk.posts(), qk.queues],
+    onDone: onClose,
+  })
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{editing ? "Biên tập bài" : "Viết bài mới"}</DialogTitle>
+          <DialogDescription>
+            Tiêu đề web và tiêu đề fanpage tách riêng: tiêu đề web cần đủ từ khóa, tiêu đề fanpage
+            cần câu kéo người đọc. Để trống tiêu đề fanpage thì dùng tiêu đề web.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor="ptitle">Tiêu đề web</Label>
+            <Input id="ptitle" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="pfbtitle">Tiêu đề khi đăng fanpage (tùy chọn)</Label>
+            <Input
+              id="pfbtitle"
+              value={fanpageTitle}
+              onChange={(e) => setFanpageTitle(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="pbody">
+              Nội dung{" "}
+              <span className="text-muted-foreground num text-xs">
+                {body.trim() ? body.trim().split(/\s+/).length : 0} từ
+              </span>
+            </Label>
+            <Textarea
+              id="pbody"
+              rows={10}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              className="font-mono text-xs"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="ppage">Fanpage mục tiêu (bắt buộc khi đăng)</Label>
+              <Select value={fanpageId} onValueChange={setFanpageId}>
+                <SelectTrigger id="ppage">
+                  <SelectValue placeholder="Chọn fanpage…" />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {(pages.data ?? []).slice(0, 300).map((p) => (
+                    <SelectItem key={p.id} value={String(p.id)}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="pcloak">Domain bọc</Label>
+              <Select value={cloakedId} onValueChange={setCloakedId}>
+                <SelectTrigger id="pcloak">
+                  <SelectValue placeholder="Không dùng" />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {(cloaked.data ?? []).map((c) => (
+                    <SelectItem key={c.id} value={String(c.id)}>
+                      {c.domain}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="pthumb">Ảnh thumbnail (URL)</Label>
+            <Input id="pthumb" value={thumb} onChange={(e) => setThumb(e.target.value)} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="pptype">Cách đăng</Label>
+              <Select value={publishType} onValueChange={setPublishType}>
+                <SelectTrigger id="pptype">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Tự động qua Graph API</SelectItem>
+                  <SelectItem value="manual">Đăng tay rồi dán Live Link</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="psched">Hẹn giờ đăng</Label>
+              <Input
+                id="psched"
+                type="datetime-local"
+                value={scheduledAt}
+                onChange={(e) => setScheduledAt(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="pfc">First comment</Label>
+            <Input
+              id="pfc"
+              value={fcText}
+              onChange={(e) => setFcText(e.target.value)}
+              placeholder="Link bài đầy đủ ở đây"
+            />
+            <div className="flex gap-2">
+              <Input
+                value={fcLink}
+                onChange={(e) => setFcLink(e.target.value)}
+                placeholder="Link (để trống thì tự lấy link bài WordPress)"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  setFcLink((l) => (l.startsWith(FB_WRAP) ? l : FB_WRAP + encodeURIComponent(l)))
+                }
+                disabled={!fcLink}
+              >
+                <Link2 className="size-4" /> l.facebook.com
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button onClick={() => save.mutate()} disabled={!title || save.isPending}>
+            {save.isPending ? "Đang lưu…" : editing ? "Lưu bài" : "Tạo bài nháp"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+
+/**
+ * Vo: cho fetch chi tiet bai xong moi mount form, de state khoi tao dung mot lan.
+ */
+function PostEditor({
+  post,
+  open,
+  onClose,
+}: {
+  post: Post | null
+  open: boolean
+  onClose: () => void
+}) {
+  const editing = Boolean(post)
+  const detail = useQuery({
+    queryKey: qk.post(post?.id ?? 0),
+    queryFn: () => ds.post(post!.id),
+    enabled: editing && open,
+  })
+
+  if (!open) return null
+
+  if (editing && !detail.data) {
+    return (
+      <Dialog open onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Đang mở bài…</DialogTitle>
+            <DialogDescription>Đang tải nội dung bài viết.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="bg-muted h-9 animate-pulse rounded" />
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  return (
+    <PostForm
+      postId={post?.id ?? null}
+      initial={
+        editing ? toInitial((detail.data ?? {}) as Record<string, unknown>) : EMPTY_INITIAL
+      }
+      onClose={onClose}
+    />
+  )
+}
+
+function ManualLinkDialog({ post, onClose }: { post: Post | null; onClose: () => void }) {
+  const [link, setLink] = useState("")
+  const confirm = useAction({
+    run: () => ds.confirmManual(post!.id, link),
+    success: "Đã xác nhận đăng tay thành công.",
+    invalidate: [qk.posts(), qk.queues],
+    onDone: onClose,
+  })
+  return (
+    <Dialog open={post !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Xác nhận đã đăng tay</DialogTitle>
+          <DialogDescription>
+            Dán link bài thật trên Facebook. Hệ thống không tự đăng với bài đặt chế độ đăng tay.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-2">
+          <Label htmlFor="livelink">Live Link</Label>
+          <Input
+            id="livelink"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://facebook.com/…/posts/…"
+          />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button onClick={() => confirm.mutate()} disabled={link.length < 10 || confirm.isPending}>
+            {confirm.isPending ? "Đang xác nhận…" : "Xác nhận"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const TABS: { value: string; label: string }[] = [
+  { value: "all", label: "Tất cả" },
+  ...(Object.keys(POST_STATUS_LABEL) as PostStatus[]).map((k) => ({
+    value: k,
+    label: POST_STATUS_LABEL[k],
+  })),
+]
+
+export default function PostsPage() {
+  const [params, setParams] = useSearchParams()
+  const status = params.get("status") ?? "all"
+  const user = useAuth((s) => s.user)
+  const canApprove = atLeast(user, "leader")
+
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editing, setEditing] = useState<Post | null>(null)
+  const [manual, setManual] = useState<Post | null>(null)
+
+  const { data, isLoading } = useQuery({ queryKey: qk.posts(), queryFn: () => ds.posts() })
+
+  const transition = useAction({
+    run: (args: { id: number; to: string; note?: string }) =>
+      ds.transitionPost(args.id, { to: args.to, note: args.note }),
+    success: (_r, args) =>
+      ({
+        pending: "Đã gửi duyệt.",
+        approved: "Đã duyệt bài.",
+        rejected: "Đã từ chối và trả lại người viết.",
+        draft: "Đã trả bài về nháp.",
+      })[args.to] ?? "Đã đổi trạng thái.",
+    invalidate: [qk.posts(), qk.reviewQueue, qk.queues],
+  })
+
+  const publish = useAction({
+    run: (id: number) => ds.publishPost(id),
+    success: (r) =>
+      r.manual
+        ? "Bài đã sẵn sàng. Đăng tay rồi dán Live Link để xác nhận."
+        : r.ok
+          ? "Đã đăng lên fanpage."
+          : `Không đăng được: ${(r.facebook as { message?: string })?.message ?? "lỗi không rõ"}`,
+    invalidate: [qk.posts(), qk.queues],
+  })
+
+  const counts = useMemo(() => {
+    const out: Record<string, number> = { all: data?.length ?? 0 }
+    for (const p of data ?? []) out[p.status] = (out[p.status] ?? 0) + 1
+    return out
+  }, [data])
+
+  const rows = useMemo(
+    () => (status === "all" ? (data ?? []) : (data ?? []).filter((p) => p.status === status)),
+    [data, status],
+  )
+
+  const columns: DtColumn<Post>[] = useMemo(
+    () => [
+      {
+        accessorKey: "title",
+        header: "Tiêu đề",
+        meta: { label: "Tiêu đề" },
+        enableHiding: false,
+        cell: ({ row }) => (
+          <div className="min-w-0 max-w-[26rem]">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate font-medium">{row.original.title}</span>
+              {row.original.has_video ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Film className="text-muted-foreground size-3.5 shrink-0" />
+                  </TooltipTrigger>
+                  <TooltipContent>Đã có video MP4</TooltipContent>
+                </Tooltip>
+              ) : null}
+              {!row.original.has_thumbnail ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Image className="text-warning size-3.5 shrink-0" />
+                  </TooltipTrigger>
+                  <TooltipContent>Thiếu ảnh thumbnail</TooltipContent>
+                </Tooltip>
+              ) : null}
+              {row.original.publish_type === "manual" ? (
+                <Badge variant="outline" className="shrink-0 text-[10px] font-normal">
+                  đăng tay
+                </Badge>
+              ) : null}
+            </div>
+            <span className="text-muted-foreground truncate text-xs">
+              {row.original.fanpage_name ?? "Chưa gắn fanpage"}
+            </span>
+            {row.original.reject_reason ? (
+              <p className="text-critical truncate text-xs">
+                Lý do: {row.original.reject_reason}
+              </p>
+            ) : null}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Trạng thái",
+        meta: { label: "Trạng thái" },
+        cell: ({ row }) => <PostStatusBadge value={row.original.status} />,
+      },
+      {
+        accessorKey: "author_name",
+        header: "Người viết",
+        meta: { label: "Người viết" },
+      },
+      {
+        accessorKey: "word_count",
+        header: "Số từ",
+        meta: { label: "Số từ", align: "right" },
+        cell: ({ row }) => (
+          <span className={row.original.word_count < 600 ? "text-warning" : undefined}>
+            {n(row.original.word_count)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "views",
+        header: "Lượt xem",
+        meta: { label: "Lượt xem", align: "right" },
+        cell: ({ row }) => (row.original.views ? nc(row.original.views) : "—"),
+      },
+      {
+        accessorKey: "scheduled_at",
+        header: "Hẹn giờ",
+        meta: { label: "Hẹn giờ" },
+        cell: ({ row }) =>
+          row.original.scheduled_at ? (
+            <Badge variant="outline" className="font-normal">
+              {relative(row.original.scheduled_at)}
+            </Badge>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          ),
+      },
+      {
+        accessorKey: "updated_at",
+        header: "Cập nhật",
+        meta: { label: "Cập nhật" },
+        sortFn: "datetime",
+        cell: ({ row }) => date(row.original.updated_at),
+      },
+      {
+        id: "actions",
+        header: "",
+        meta: { label: "Thao tác", align: "right" },
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => {
+          const post = row.original
+          const mine = post.author_id === user?.id
+          return (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label={`Thao tác với bài ${post.title}`}
+                >
+                  <MoreHorizontal className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {post.status !== "published" && (mine || canApprove) ? (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setEditing(post)
+                      setEditorOpen(true)
+                    }}
+                  >
+                    Mở biên tập
+                  </DropdownMenuItem>
+                ) : null}
+
+                {post.status === "draft" || post.status === "rejected" ? (
+                  <DropdownMenuItem
+                    onClick={() => transition.mutate({ id: post.id, to: "pending" })}
+                  >
+                    <Send className="size-4" /> Gửi duyệt
+                  </DropdownMenuItem>
+                ) : null}
+
+                {canApprove && post.status === "pending" ? (
+                  <>
+                    <DropdownMenuItem
+                      onClick={() => transition.mutate({ id: post.id, to: "approved" })}
+                    >
+                      <CheckCircle2 className="size-4" /> Duyệt bài
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => {
+                        const note = window.prompt("Lý do từ chối (bắt buộc):")
+                        if (note && note.trim()) {
+                          transition.mutate({ id: post.id, to: "rejected", note })
+                        }
+                      }}
+                    >
+                      <XCircle className="size-4" /> Từ chối
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+
+                {post.status === "approved" ? (
+                  post.publish_type === "manual" ? (
+                    <DropdownMenuItem onClick={() => setManual(post)}>
+                      <Link2 className="size-4" /> Xác nhận đăng tay
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem onClick={() => publish.mutate(post.id)}>
+                      <Upload className="size-4" /> Đăng lên fanpage
+                    </DropdownMenuItem>
+                  )
+                ) : null}
+
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={async () => {
+                    const detail = (await ds.post(post.id)) as Record<string, unknown>
+                    const text = [detail.first_comment_text, detail.first_comment_link]
+                      .filter(Boolean)
+                      .join("\n")
+                    if (!text) {
+                      toast.info("Bài này chưa có first comment.")
+                      return
+                    }
+                    await navigator.clipboard.writeText(text)
+                    toast.success("Đã copy first comment.")
+                  }}
+                >
+                  <Copy className="size-4" /> Copy First Comment
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        },
+      },
+    ],
+    [canApprove, publish, transition, user?.id],
+  )
+
+  return (
+    <>
+      <PageHeader
+        title="Bài viết"
+        description="Luồng: nháp → chờ duyệt → đã duyệt → đã đăng. Writer không tự duyệt bài mình, và cổng chặn được kiểm lại ở backend."
+        feature="F-07"
+        actions={
+          <Button
+            onClick={() => {
+              setEditing(null)
+              setEditorOpen(true)
+            }}
+          >
+            <Plus className="size-4" /> Viết bài mới
+          </Button>
+        }
+      >
+        <Tabs
+          value={status}
+          onValueChange={(v) => {
+            const next = new URLSearchParams(params)
+            if (v === "all") next.delete("status")
+            else next.set("status", v)
+            setParams(next, { replace: true })
+          }}
+        >
+          <TabsList>
+            {TABS.map((t) => (
+              <TabsTrigger key={t.value} value={t.value} className="gap-1.5">
+                {t.label}
+                {counts[t.value] ? (
+                  <span className="text-muted-foreground num text-xs">{counts[t.value]}</span>
+                ) : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </PageHeader>
+
+      {!canApprove ? (
+        <Alert className="mb-4">
+          <ShieldAlert className="size-4" />
+          <AlertTitle>Bạn không có quyền duyệt bài</AlertTitle>
+          <AlertDescription>
+            Gửi bài sang <strong>Chờ duyệt</strong>; leader hoặc quản lý sẽ duyệt. Cổng chặn được
+            kiểm tra lại ở backend nên không thể bỏ qua từ trình duyệt.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <DataTable
+        data={rows}
+        columns={columns}
+        loading={isLoading}
+        searchPlaceholder="Tìm tiêu đề bài viết…"
+        emptyTitle="Chưa có bài nào ở trạng thái này"
+      />
+
+      <PostEditor
+        key={editing?.id ?? "new"}
+        post={editing}
+        open={editorOpen}
+        onClose={() => {
+          setEditorOpen(false)
+          setEditing(null)
+        }}
+      />
+      <ManualLinkDialog post={manual} onClose={() => setManual(null)} />
+    </>
+  )
+}

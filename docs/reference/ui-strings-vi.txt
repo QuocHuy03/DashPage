@@ -1,0 +1,923 @@
+Nhạc nền 1 (Sôi động)
+Nhạc nền 2
+Vui lòng nhập tiêu đề video.
+Vui lòng cung cấp link ảnh thumbnail.
+Không thể khởi tạo tiến trình tạo video.
+Lỗi kết nối máy chủ
+Quá thời gian render video (Timeout). Vui lòng thử lại sau.
+Không thể kiểm tra tiến trình video.
+Video đã tạo thành công và lưu vào bài viết!
+Quá trình tạo video thất bại. Vui lòng kiểm tra lại thumbnail hoặc cấu hình.
+Đã liên kết video với bài viết thành công!
+Lỗi lưu video vào bài viết
+Lỗi lưu video
+Tạo Video Tự Động Từ Bài Viết
+Đang kết xuất (render) video...
+Video Đã Được Tạo Thành Công!
+✓ Đã lưu link vào bài viết
+Đã sao chép!
+Sao chép link video
+Đang lưu...
+Lưu vào bài viết
+/200 ký tự
+Nhập tiêu đề hiển thị trên video...
+Ảnh Thumbnail (URL) 
+Xem trước mô phỏng (Preview)
+Tỉ lệ: 
+🤖 AI đang viết nội dung chuẩn SEO dưới nền... Vui lòng đợi trong giây lát.
+📘 Tiêu đề fanpage: 
+Nhấn để xem hoặc tải video MP4
+Đã có Video MP4
+Thu gọn
+Xem thêm
+Tạo ngày: 
+✓ Đã copy nội dung First Comment (Đã thêm l.facebook.com)
+Không thể copy vào clipboard. Vui lòng thử lại.
+✓ Đã copy nội dung First Comment vào clipboard
+Không thể copy vào clipboard.
+Đăng bài thất bại
+Đã xác nhận đăng tay thành công.
+Đã hẹn giờ đăng bài lên Fanpage thành công.
+Đăng bài lên Fanpage thành công.
+Danh Sách Bài Viết (CMS Editor)
+Tìm kiếm theo tiêu đề hoặc nội dung...
+Tất cả thời gian
+Hôm nay
+Hôm qua
+Tuần này
+Tháng này
+Tùy chọn...
+Từ:
+Đến:
+Không tìm thấy bài viết nào phù hợp.
+🤖 Đang viết bài...
+Bản nháp
+Chờ duyệt
+Đã duyệt
+Đã đăng
+Bị từ chối
+Lý do: 
+Đăng ngay
+Copy nội dung First Comment (Ghim đầu - Đã thêm l.facebook.com)
+Xem / Tạo lại Video AI
+Tạo Video tự động từ bài viết
+AI đang viết bài...
+Xem / Tạo lại Video
+Tạo Video
+Gửi Duyệt
+Xóa
+Hiển thị bài viết từ 
+ đến 
+ trên tổng số 
+Đầu
+Trước
+Cuối
+Xác Nhận Đăng Tay Lên Facebook
+Đăng Bài Lên Fanpage Facebook
+Bấm để thêm tiền tố https://l.facebook.com/l.php?u= phía trước link
++ Thêm l.facebook.com
+Copy nội dung First Comment hiện tại
+✓ Đã copy
+Thêm hoặc gỡ tiền tố redirect Facebook
++ Thêm https://l.facebook.com/l.php?u=
+Nhập link website (để trống sẽ tự động lấy link bài viết WordPress)...
+Đường dẫn bài viết Facebook đã đăng (Live Link) 
+Xác nhận đã đăng
+Đăng Fanpage
+Xác nhận xóa
+Hủy bỏ
+Nhân Viên
+Phó Lead
+Phó Leader
+BXH Lượt Xem Nhân Sự
+Thu nhỏ
+Tháng vừa rồi
+Nhân viên
+Đang tải...
+Không có dữ liệu
+Chỉ Tiêu Đăng Bài Của Bạn
+Fanpage Đang Quản Lý
+Chỉ Tiêu Đăng Bài / Ngày
+Đã Đăng Hôm Nay (Success/Wait)
+Bài Còn Thiếu Hôm Nay
+Hiệu Suất Lượt Xem (Views) Của Bạn
+Views 3 Ngày
+Views 10 Ngày
+Views Tháng Này
+Chi Tiết Hoạt Động Theo Từng Fanpage Của Bạn
+Tên Fanpage
+Chỉ Tiêu/Ngày
+Hôm Nay
+Tuần Này
+Tháng Này
+Bạn chưa được phân quyền quản lý Fanpage nào.
+Cảnh Báo Chỉ Tiêu Ngày Của Bạn
+Đã Đạt Chỉ Tiêu!
+Đã đăng: 
+Mục Tiêu & Tiến Độ KPI Tháng 
+Lương cơ bản nếu đạt: 
+ đ
+✅ Đã phê duyệt
+⏳ Đang chờ duyệt
+Xem chi tiết →
+% Hoàn thành
+Đơn đăng ký chỉ tiêu 
+ views đang chờ phê duyệt. Thanh tiến trình sẽ hiển thị ngay khi được chấp thuận.
+Bạn chưa đăng ký KPI Traffic cho tháng này!
+Hãy thiết lập mục tiêu views và mức lương cơ bản mong muốn để ban quản lý phê duyệt.
+Đăng Ký KPI Ngay →
+Chi Tiết Hoạt Động Theo Từng Fanpage
+Cảnh Báo Chỉ Tiêu Ngày
+Lỗi khi tạo API Key. Vui lòng thử lại!
+Đã xảy ra lỗi khi kết nối tới máy chủ.
+Lỗi khi thu hồi API Key.
+Đã xảy ra lỗi khi kết nối máy chủ.
+Danh Sách Nhân Sự & Phân Quyền
+Tìm theo tên, username, email...
+Không có
+Yêu cầu duyệt
+Bỏ qua duyệt
+Phân Quyền
+Toàn Quyền Hệ Thống
+Hồ sơ
+Quản lý API Key
+Hiển thị nhân sự từ 
+Thông Tin Fanpage Phân Quyền: 
+Đang Hoạt Động (
+Lịch Sử Đã Lưu Kho (
+Lưu kho
+Đình chỉ
+Thu hồi (
+Hiện API Key
+Đã chép!
+Sao chép
+Cảnh báo: Nếu cấp lại key mới, key hiện tại sẽ mất hiệu lực.
+Thu hồi
+⚠️ Nhân sự này hiện chưa có API-Key để truy xuất từ hệ thống bên ngoài.
+Đang tạo...
+Khởi tạo API Key Ngay
+Tài Liệu Kết Nối Cho Hệ Thống Bên Ngoài
+Xác thực bằng cách gửi Header: 
+ hoặc 
+
+
+# 2. Lấy danh s\xe1ch Fanpage được ph\xe2n quyền
+curl -X GET 
+
+
+# 3. Tạo b\xe0i viết mới (CMS Post)
+curl -X POST 
+: 1 }
+    ]
+  }'
+
+# 4. Đăng b\xe0i viết l\xean Facebook / Web
+curl -X POST 
+: API_KEY}
+
+# 1. Lấy th\xf4ng tin user
+me = requests.get(f
+))
+
+# 2. Lấy fanpages của user
+pages = requests.get(f
+)
+
+# 3. Tạo b\xe0i viết
+post_data = {
+    
+👤 Người Dùng & Profile
+ - Chi tiết user
+🚩 Quản Lý Fanpages
+ - Page của tôi
+ - DS trang phân quyền
+📝 Tạo Bài Viết (Post)
+ - Tạo bài viết CMS
+ - Sửa bài viết
+🚀 Xuất Bản Bài Viết
+ - Gửi/Đăng bài
+Đóng
+Gán quyền nhân sự thành công!
+Lỗi gán quyền
+Không thể gán quyền nhân sự.
+Lỗi kết nối
+Không thể kết nối đến máy chủ. Vui lòng thử lại sau.
+Thành công
+Đã gỡ quyền nhân sự khỏi fanpage!
+Lỗi gỡ quyền
+Không thể gỡ quyền nhân sự.
+Bạn có chắc chắn muốn xóa token này?
+Chưa đủ chỉ tiêu bài viết
+Gửi yêu cầu cập nhật trạng thái thành công, đang chờ leader duyệt!
+Lỗi gửi yêu cầu
+Không thể gửi yêu cầu thay đổi trạng thái.
+Đã xảy ra lỗi kết nối. Vui lòng kiểm tra mạng và thử lại.
+Thông báo
+Vui lòng nhập lý do từ chối
+Đã duyệt yêu cầu thành công!
+Đã từ chối
+Đã từ chối yêu cầu!
+Lỗi phê duyệt
+Không thể thực hiện yêu cầu phê duyệt.
+Lỗi hệ thống
+Đã xảy ra lỗi khi gửi yêu cầu duyệt.
+Bạn chưa được phân công quản lý Fanpage nào.
+Cảnh báo
+Bạn chưa thay đổi số lượng bài viết của Fanpage nào.
+Cảnh báo chỉ tiêu
+Gửi yêu cầu cập nhật số lượng bài viết thành công, đang chờ quản lý duyệt!
+Không thể gửi yêu cầu cập nhật số lượng bài viết.
+Đã duyệt yêu cầu số lượng bài viết thành công! Chỉ tiêu đã được cập nhật.
+Đã từ chối yêu cầu cập nhật số lượng bài viết!
+Không thể thực hiện phê duyệt.
+Đã xảy ra lỗi khi duyệt yêu cầu.
+Danh Sách Facebook Fanpages Hệ Thống
+Danh sách Fanpages
+Báo cáo Traffic
+Yêu cầu Cập nhật
+Lịch sử cầm pages
+Chỉ tiêu đăng bài cá nhân
+Chỉ tiêu tối thiểu công ty: 
+ bài/ngày
+. Tối thiểu mỗi Fanpage: 
+1 bài/ngày
+Đang hoạt động
+Bị đình chỉ
+Đề xuất
+Mất đề xuất
+Kém tương tác
+Bạn đang giữ Khóa
+Trống
+Tìm kiếm theo Tên Fanpage...
+Tháng:
+Tháng 
+Năm:
+📌 Trạng Thái Fanpage
+📊 Chỉ Tiêu Số Bài Viết
+Danh sách các yêu cầu cập nhật trạng thái hoạt động và tình trạng fanpage.
+Không có ghi chú
+Từ chối
+Lý do từ chối...
+Danh sách yêu cầu cập nhật số lượng bài viết đăng mỗi ngày của nhân sự. Chỉ tiêu công ty hiện tại: 
+Quản lý quá trình cầm pages của nhân sự (lưu khi gỡ quyền do Lưu kho hoặc Đình chỉ).
+Hiển thị 
+ trong tổng số 
+ mục
+Thống Kê Fanpage: 
+Nhân Sự & Domain Bọc
+Quản Lý Access Tokens (
+Gán
+Họ Tên
+Vai Trò
+Trạng Thái
+Thao Tác
+Chưa có nhân sự nào nắm giữ page này.
+Không tìm thấy kết quả phù hợp.
+Gỡ quyền
+Danh Sách Domain Bọc
+Tổng số: 
+Tìm domain bọc hoặc website gốc...
+Domain Bọc
+Website Gốc
+Chưa cấu hình domain bọc nào cho các website liên quan.
+Danh Sách Access Tokens
+Tên Token / Tài Khoản
+Mã Access Token
+Ngày Tạo
+Đang tải danh sách tokens...
+Chưa cấu hình Access Token riêng biệt nào cho Fanpage này.
+Hoạt động
+Hết hạn
+Die / Lỗi
+===tk&&tP<tR?`Chưa đủ chỉ ti\xeau b\xe0i viết h\xf4m nay (${tP}/${tR} b\xe0i)`:
+Gửi yêu cầu
+Yêu Cầu Cập Nhật Số Lượng Bài Viết Fanpage
+bài
+Tổng số bài viết đề xuất mới:
+Chỉ tiêu bài viết công ty quy định:
+Không được phép cập nhật số lượng bài viết nhỏ hơn 1 bài viết/fanpage/ngày!
+Chưa đủ số lượng bài viết của ngày hôm nay! Bạn còn thiếu 
+ bài viết so với chỉ tiêu công ty (
+ bài viết/ngày).
+Đã đạt chỉ tiêu bài viết của công ty (
+Vui lòng điều chỉnh số lượng bài viết
+Đang gửi...
+Không thể lấy dữ liệu thống kê tổng quan
+Lỗi kết nối server khi tải thống kê
+Đang tải dữ liệu tổng quan Fanpages...
+Đã xảy ra lỗi
+Không có quốc gia nào có Fanpage bị đình chỉ.
+Phân Bố Theo Ngôn Ngữ
+Không có ngôn ngữ nào có Fanpage bị đình chỉ.
+Phân Bố Theo Chủ Đề
+Không có chủ đề nào có Fanpage bị đình chỉ.
+Vui lòng điền đầy đủ thông tin
+Thêm GA4 Domain thành công
+Lỗi kết nối server
+Cập nhật GA4 Domain thành công
+Không thể cập nhật GA4 domain
+Không thể đổi trạng thái
+Xóa domain GA4 thành công
+Không thể xóa domain GA4
+Đã lưu chỉ tiêu bài viết công ty thành công!
+Không thể lưu chỉ tiêu bài viết.
+Lỗi kết nối khi lưu cấu hình.
+Lưu cấu hình hệ thống thành công!
+Có lỗi xảy ra khi lưu cấu hình.
+Lỗi kết nối server.
+Đã gửi báo cáo chỉ tiêu bài viết 8h sáng lên Telegram thành công!
+Không thể gửi báo cáo lên Telegram.
+Lỗi kết nối khi gửi báo cáo.
+Lưu cấu hình GA4 API thành công!
+Có lỗi xảy ra khi lưu cấu hình GA4.
+Gửi test thất bại.
+Lỗi kết nối khi gửi test.
+Lưu cấu hình AI Model thành công!
+Có lỗi xảy ra khi lưu cấu hình AI.
+Lỗi kết nối server khi lưu cấu hình AI.
+Vui lòng nhập API Key để kiểm tra kết nối AI.
+Kết nối AI thành công!
+Không thể kết nối đến AI Provider.
+Lỗi khi kiểm tra kết nối AI: 
+Gửi báo cáo thất bại.
+Gửi báo cáo traffic thất bại.
+Lỗi kết nối khi gửi báo cáo traffic.
+Chủ Đề (Categories)
+Thêm
+Tên Chủ Đề
+Sửa
+Ngôn Ngữ (Languages)
+Mã
+Tên Ngôn Ngữ
+Quốc Gia (Countries)
+Tên Quốc Gia
+Cấu Hình AI Model (AI Writer Soạn Bài)
+gpt-4o-mini (Khuyên dùng)
+gemini-1.5-flash (Khuyên dùng)
+Số từ bài viết mục tiêu (Target Words)
+Lưu Cấu Hình AI
+Đang kiểm tra kết nối...
+Kiểm Tra Kết Nối AI
+Chỉ Tiêu Bài Viết Của Công Ty (Daily Posting Target)
+Lưu Cấu Hình
+Gửi Tin Nhắn Thử Nghiệm
+Gửi Báo Cáo 8h Sáng Cho Leader Ngay
+Gửi Báo Cáo Thiếu Bài Ngay
+Gửi Báo Cáo Traffic 3 Ngày Ngay
+Cấu Hình API Google Analytics 4
+,placeholder:'Dán nội dung tệp JSON của Service Account vào đây. Ví dụ: { 
+Lưu Cấu Hình GA4 API
+Cấu Hình Domain GA4
+Click để thay đổi trạng thái
+Thêm GA4 Domain Mới
+Đồng bộ GA4 thành công
+Đồng bộ GA4 thất bại
+Lỗi kết nối server khi đồng bộ GA4
+Ghi nhận traffic thành công
+Không thể tạo bản ghi
+Cập nhật traffic thành công
+Không thể cập nhật
+Thống Kê Báo Cáo Traffic Analytics
+Đồng bộ GA4
+ Ghi Nhận Traffic mới
+Tổng Lượng Views
+Số Link / Bài Viết
+Khoảng Thời Gian:
+Tháng trước
+Tùy chọn ngày
+Tất cả
+Từ ngày:
+Đến ngày:
+Lọc theo Fanpage:
+Chủ Đề
+Quốc Gia & Ngôn Ngữ
+Lượng Views
+Người Đăng
+Ghi Chú
+Thời Gian
+Đang tải dữ liệu báo cáo...
+Không tìm thấy bản ghi traffic nào phù hợp.
+,opacity:.7}}),'Vui lòng cấu hình bộ lọc và nhấn nút 
+ để hiển thị dữ liệu báo cáo.']})})})]})}),eZ.length>0&&(0,t.jsxs)(
+Ghi Nhận Traffic Ads Mới
+Không thể tải dữ liệu traffic theo ngày
+Đồng bộ thành công dữ liệu GA4
+Lỗi kết nối server khi đồng bộ
+Không Có Quyền Truy Cập
+Tổng Lượng Views (Lọc)
+Số ngày hiển thị
+ ngày
+Từ Ngày:
+Đến Ngày:
+Nhà Quảng Cáo:
+Tên Domain
+Quốc Gia
+Không thể tải dữ liệu báo cáo doanh thu
+Không thể tải chi tiết doanh thu
+Cập nhật doanh thu và impressions thành công
+Lỗi khi cập nhật dữ liệu
+Quốc Gia 
+Đang tải dữ liệu doanh thu...
+Lưu Thay Đổi
+Tổng số Nhóm (Teams)
+Tổng số Thành viên
+Tổng Views các Nhóm (Lọc)
+Bộ lọc nhanh:
+3 ngày (cách 2 ngày)
+10 ngày (cách 2 ngày)
+Từ ngày
+Đến ngày
+Không có nhóm nào trong hệ thống.
+Không thể tự động lấy dữ liệu do bài viết cài đặt riêng tư hoặc giới hạn. Vui lòng nhập tay!
+Vui lòng điền đầy đủ các trường bắt buộc.
+Chúc mừng! Bạn là Kẻ Tiên Phong nộp ý tưởng này thành công.
+Đã ghi nhận ý tưởng dạng Người Đào Sâu với góc nhìn mới thành công.
+Lỗi kết nối máy chủ.
+Xóa ý tưởng thành công!
+Lỗi khi xóa ý tưởng.
+Cập nhật tags thành công!
+Lỗi khi cập nhật tags.
+Tổng số Ý Tưởng (Ideas)
+Kẻ Tiên Phong (Pioneers)
+Người Đào Sâu (Deep Divers)
+Bảng Ý Tưởng (Ideas Board)
+Nộp Ý Tưởng Mới
+Nộp Idea mới
+Báo Cáo Ý Tưởng Mới
+🔥 Góc nhìn/Hướng khai thác MỚI của bạn là gì? *
+Tại sao bạn nghĩ bài này viral? (Yêu cầu phân tích)*
+Vui lòng phân tích góc nhìn, chủ đề mới khác biệt so với người nộp trước...
+Hãy viết bài phân tích sâu lý do bài này thu hút tương tác...
+Đang gửi báo cáo...
+Nộp Ý Tưởng
+Bảng Báo Cáo Ý Tưởng Viral
+Tiếng Anh
+Phân tích tính viral:
+Xem thêm 
+ hướng khai thác mới khác từ các thành viên khác
+Trùng với bài gốc: ID #
+Thời gian đăng trên Facebook
+Lịch sử Đăng nhập
+Nhật ký Hoạt động
+Tìm theo tên hoặc email nhân sự...
+Tìm
+Tổng số bản ghi: 
+Không thể tải dữ liệu traffic theo tháng.
+Lỗi kết nối máy chủ khi tải báo cáo traffic tháng.
+Không thể tải dữ liệu báo cáo nhân sự.
+Lỗi kết nối máy chủ khi tải báo cáo.
+Không thể tải dữ liệu tổng quan views.
+Lỗi kết nối máy chủ khi tải báo cáo tổng quan.
+Hạng 1
+Hạng 2
+Hạng 3
+,{children:g?`Tổng Traffic Năm ${H}`:`Tổng Traffic Của Bạn Năm ${H}`})]}),(0,t.jsx)(
+},children:g?F?`Nh\xe2n sự: ${G.find(e=>e.id===Number(F))?.name||
+:`Nh\xe2n sự: ${d?.name||
+Toàn bộ hệ thống
+Bảng Xếp Hạng Hiệu Suất Views Nhân Sự
+Bảng Xếp Hạng Chỉ Tiêu Bài Viết Của Nhân Sự
+Bảng Xếp Hạng Phân Quyền Fanpage Nhân Sự
+Thống Kê Traffic Nhân Sự Theo Tháng
+Nhóm (Team)
+⭐ Đạt đỉnh
+Xem chi tiết
+Tổng cộng (
+ tháng)
+Hạng
+Họ Tên 
+Nhóm (Team) 
+Tổng Lượt Xem (Views) 
+Tỷ lệ trực quan
+},children:U.user_name?`Nh\xe2n sự: ${U.user_name}`:!g&&d?`Nh\xe2n sự: ${d.name}`:
+,{children:et?`Fanpage của ${et.user_name}`:
+Không có bản ghi traffic theo ngày trong tháng này.
+Nhân sự
+Số pages
+Số bài đăng
+Tổng views
+Hành động
+Không thể tải nhật ký quẹt thẻ.
+Lỗi khi phân tích lại chấm công.
+Vui lòng nhập lý do giải trình vi phạm.
+Đã gửi đơn xin nghỉ phép thành công! Đang chờ phê duyệt.
+Đã gửi yêu cầu giải trình thành công! Đang chờ Admin duyệt.
+Chỉ Quản trị viên (Admin) mới có quyền duyệt hoặc từ chối giải trình vi phạm.
+Đã phê duyệt và tự động áp dụng điều chỉnh công cho nhân sự!
+Đã từ chối yêu cầu giải trình.
+Lỗi khi xử lý phê duyệt.
+Bạn có chắc chắn muốn hủy / xóa yêu cầu giải trình này?
+Đã xóa yêu cầu giải trình.
+Lỗi khi xóa yêu cầu.
+Vui lòng chọn nhân sự.
+Cập nhật hạn mức và ngày phép thành công!
+Lỗi cập nhật hạn mức.
+Cập nhật chấm công thành công!
+Tạo bản ghi chấm công thành công!
+Lỗi lưu dữ liệu chấm công.
+Bạn có chắc chắn muốn xóa bản ghi chấm công này?
+Đã xóa bản ghi chấm công.
+Lỗi xóa chấm công.
+Chỉ Quản trị viên (Admin) mới có quyền tạo hoặc chỉnh sửa bảng lương.
+Cập nhật bảng lương thành công!
+Tạo bản ghi bảng lương thành công!
+Lỗi lưu bảng lương.
+Chỉ Quản trị viên (Admin) mới có quyền xóa bản ghi bảng lương.
+Bạn có chắc chắn muốn xóa bản ghi bảng lương này?
+Đã xóa bản ghi bảng lương.
+Lỗi xóa bảng lương.
+Chỉ Quản trị viên (Admin) mới có quyền thiết lập giờ công chuẩn tháng.
+Giờ công chuẩn tháng phải lớn hơn 0.
+Lỗi lưu giờ công chuẩn tháng.
+Chỉ Quản trị viên (Admin) mới có quyền thiết lập cấu hình lương nhân sự.
+Vui lòng chọn nhân sự cần thiết lập cấu hình.
+Cập nhật hệ số lương & traffic thành công!
+Lỗi cập nhật cấu hình lương.
+Chỉ Quản trị viên (Admin) mới có quyền khởi tạo hoặc đồng bộ bảng lương tự động.
+này
+Đồng bộ lương cho nhân sự thành công!
+Đồng bộ bảng lương thành công!
+Lỗi đồng bộ bảng lương.
+Vui lòng nhập Mã NV hoặc chọn nhân sự để test.
+Ghi nhận log chấm công thành công!
+Lỗi khi đẩy log chấm công.
+Quản Lý Chấm Công & Bảng Lương Nhân Sự
+ Bảng Chấm Công
+ Nhật Ký Quẹt Thẻ
+ Giải Trình Vi Phạm
+ Bảng Lương
+ API Máy Chấm Công
+Chọn tháng:
+Nhân sự:
+-- Tất cả nhân sự --
+ Cấu hình hạn mức NV
+Đồng bộ lại giờ làm & dữ liệu lương cho nhân sự đang chọn (giữ nguyên lương cơ bản)
+Đồng bộ lại giờ làm & dữ liệu lương cho toàn bộ nhân sự (giữ nguyên lương cơ bản đã set)
+Đồng bộ Lương Tháng
+Không có vi phạm đi trễ
+Số lần về sớm
+ lần
+Không có vi phạm về sớm
+ Tổng Hợp Nhân Sự (
+ Chi Tiết Từng Ngày (
+ lần (
+ phút)
+Về sớm: 
+ Xem tất cả nhân sự
+Ngày Làm Việc
+Mã NV
+Nhân Sự
+Giờ Vào Làm
+Giờ Ra Về
+Tổng Giờ Làm
+Đi Trễ
+Về Sớm
+Đang tải bảng chấm công...
+Chưa có dữ liệu chấm công cho tháng 
+Gửi yêu cầu giải trình vi phạm cho ngày này
+ Giải trình
+-- Tất cả --
+},title:`Ph\xe2n t\xedch lại ng\xe0y ${n}`,children:[(0,t.jsx)(H,{size:12}),
+Hạn mức tối đa được duyệt trong tháng
+Đã Gửi (Đang Chờ / Đã Duyệt)
+Đã sử dụng hết hạn mức tháng này
+Có thể gửi thêm yêu cầu giải trình
+Tổng Đơn Chờ Duyệt
+Trạng Thái Giải Trình
+Hết Lượt
+Cần admin kiểm tra & duyệt
+Lỗi bị từ chối sẽ được hoàn lại lượt
+Phép Năm Quy Định
+Tổng ngày phép được cấp trong năm
+Phép Năm Đã Sử Dụng
+Đã hết số ngày phép được dùng trong tháng
+Trạng thái:
+-- Tất cả trạng thái --
+Đã duyệt (Đã áp dụng)
+Loại vi phạm:
+-- Tất cả loại lỗi --
+Đi trễ
+Quên Checkin
+Quên Checkout
+DayOff (Nghỉ có phép)
+Đặt lại bộ lọc
+Tổng cộng: 
+ yêu cầu
+Ngày Vi Phạm
+Loại Vi Phạm
+Giờ Đề Xuất
+Lý Do Giải Trình
+Người Duyệt / Phản Hồi
+Thời Gian Gửi
+Đang tải danh sách giải trình...
+Chưa có yêu cầu giải trình vi phạm nào trong tháng 
+Buổi sáng (0.5 ngày)
+Buổi chiều (0.5 ngày)
+Nghỉ phép
+Đã duyệt & áp dụng
+Xóa bản ghi
+Tổng Quỹ Lương Thực Nhận
+Tổng Lương Cơ Bản
+Tổng Lương Traffic
+Tổng Thưởng & Hỗ Trợ
+Tổng Khấu Trừ / Ứng
+Tháng
+Giờ Làm Việc
+Lương Cơ Bản
+Traffic (Views × Hệ số)
+Lương Traffic
+Lương Vị Trí
+Thưởng Quý
+Tiền Phạt
+Tiền Ứng
+Hỗ Trợ
+Thực Nhận
+Đang tải bảng lương...
+Chưa có dữ liệu bảng lương cho tháng 
+1. Log Đơn Thời Gian Thực (Khuyên dùng)
+
+
+# 1. Gửi sự kiện quẹt thẻ realtime:
+payload = {
+    
+Gửi Thử Log Chấm Công
+Tạo Bản Ghi Chấm Công Mới
+Chọn Nhân Sự *
+Giờ Ra Về (Check-out)
+Tổng Giờ Làm (h)
+Trễ (Phút)
+Về Sớm (Phút)
+Ghi chú nguyên nhân, xin phép...
+Hủy
+Lưu Chấm Công
+Cập Nhật Hệ Số & Tính Lương Nhân Sự
+Tạo Bản Ghi Lương Nhân Sự Mới
+Tính lại: Giờ làm >= Giờ chuẩn hưởng 100% lương HĐ, thiếu giờ thì trừ theo tỷ lệ
+Tự tính lại lương
+Lương Hợp Đồng (VNĐ)
+Tổng Giờ Làm Tháng
+Giờ Chuẩn Tháng
+Lương CB Thực Hưởng (VNĐ)
+* Quy tắc: Giờ làm ≥ giờ chuẩn (
+h) hưởng 100% lương HĐ (
+Tính lại: Traffic × Hệ số
+Tự tính lại traffic
+Tổng Traffic Tháng (Views)
+Hệ Số Traffic (VNĐ/View)
+Lương Traffic Hưởng (VNĐ)
+* Công thức: Lương traffic = 
+ VNĐ = 
+3. Lương Vị Trí, Thưởng & Khấu Trừ
+Lương Vị Trí (VNĐ)
+Thưởng Quý (VNĐ)
+Tiền Phạt (VNĐ)
+Tự tính lại mức phạt đi trễ: 50.000đ × số lần trễ
+ lần trễ = 
+* Phạt 50.000đ / lần đi trễ trong tháng
+Tiền Ứng (VNĐ)
+Hỗ Trợ / Phụ Cấp (VNĐ)
+Thực Nhận Tính Toán:
+Lương CB (
+) + Vị trí (
+) + Thưởng (
+) - Phạt (
+) + Hỗ trợ (
+Trạng Thái Bảng Lương
+Bản nháp (Draft)
+Đã duyệt (Approved)
+Đã thanh toán (Paid)
+Ghi Chú Lương
+Ghi chú phụ cấp, ghi chú phạt...
+Lưu Bảng Lương
+Gửi Yêu Cầu Giải Trình Vi Phạm
+Quỹ ngày phép năm còn lại:
+Hạn mức tháng 
+Đã dùng 
+ ngày (Còn lại: 
+ ngày)
+Hạn mức giải trình tháng 
+Còn 
+ lượt
+Ngày Làm Việc *
+Loại Đơn Yêu Cầu *
+Đi trễ (Hủy phạt trễ & tính lại công)
+Quên Checkin (Bổ sung giờ vào sáng & hủy phạt trễ)
+Quên Checkout (Bổ sung giờ về chiều & hủy phạt về sớm)
+Nghỉ phép năm (Dùng ngày phép quy định)
+Mốc Thời Gian Nghỉ Phép *
+☀️ Buổi sáng
+0.5 ngày phép
+🌤️ Buổi chiều
+📅 Cả ngày
+1.0 ngày phép
+✓ Nghỉ trọn vẹn cả ngày (trừ 1.0 ngày phép).
+Giờ Quẹt Thẻ Đề Xuất Bổ Sung 
+(Giờ vào ca sáng)
+(Giờ ra ca chiều)
+Giờ đề xuất:
+Lý do nhân sự gửi:
+Quyết Định Phê Duyệt *
+ Phê Duyệt
+ Từ Chối
+✓ Khi duyệt, hệ thống sẽ tự động cập nhật công ngày 
+, xóa phạt vi phạm và tính lại giờ công tiêu chuẩn.
+✕ Khi từ chối, bản ghi công giữ nguyên và số lượt giải trình sẽ được hoàn trả lại cho nhân sự.
+Ghi Chú Phản Hồi Của Admin / Manager (Tùy chọn)
+Ghi chú thêm cho nhân sự...
+ Đang xử lý...
+ Xác Nhận Quyết Định
+Cấu Hình Hạn Mức Vi Phạm Nhân Sự
+Mặc định hệ thống là 
+3 lần/tháng
+Mặc định là 
+12.0 ngày/năm
+. Admin có thể tùy chỉnh hạn mức phép năm riêng cho từng nhân sự.
+Số Ngày Phép Tối Đa Được Dùng Trong 1 Tháng (Ngày) *
+1.0 ngày/tháng
+. Nhân sự không được phép sử dụng vượt quá số ngày này trong cùng 1 tháng.
+ Đang lưu...
+ Lưu Hạn Mức
+Cấu Hình Lương Cơ Bản & Hệ Số Traffic Từng Nhân Sự
+Lương thực nhận sẽ được tính theo tỷ lệ giờ làm / giờ chuẩn tháng
+Hệ Số Traffic (VNĐ/Lượt xem) *
+VD: 10 hoặc 15
+Lương traffic = Tổng lượt xem tháng × Hệ số
+ Đang cập nhật...
+ Cập Nhật Hệ Số
+Bảng Danh Sách Hệ Số Nhân Sự Hiện Tại (
+Vui lòng nhập lượng traffic mục tiêu hợp lệ (> 0)
+Vui lòng nhập mức lương cơ bản mong muốn hợp lệ (> 0)
+Cập nhật đơn đăng ký KPI thành công!
+Không thể cập nhật đơn đăng ký KPI
+Không thể đăng ký KPI
+Có lỗi xảy ra khi kết nối máy chủ
+Bạn có chắc chắn muốn hủy đơn đăng ký KPI này không?
+Đã hủy đơn đăng ký KPI thành công
+Không thể hủy đơn đăng ký
+Vui lòng nhập mức lương phê duyệt hợp lệ (> 0)
+Vui lòng nhập traffic phê duyệt hợp lệ (> 0)
+Không thể phê duyệt KPI
+Chưa phù hợp với định hướng giai đoạn này
+Không thể từ chối đơn KPI
+Tiến độ hoàn thành KPI
+Quản Lý Nhân Sự
+KPI Của Tôi
+Lương cơ bản mong muốn
+Trạng thái chỉ tiêu
+🏆 Đã hoàn thành
+⚡ Đang tiến hành
+⏳ Đang chờ Admin duyệt
+❌ Chưa duyệt
+Ghi chú của bạn: 
+Phản hồi từ Admin (
+Quản lý
+Bạn chưa đăng ký KPI cho 
+CHỜ PHÊ DUYỆT
+ĐÃ PHÊ DUYỆT
+ĐÃ ĐẠT KPI (≥ 100%)
+Tất cả các tháng
+Tất cả trạng thái
+⏳ Chờ duyệt
+✅ Đã duyệt
+❌ Từ chối
+Tất cả các Team
+Tìm tên nhân sự...
+Danh Sách Đăng Ký KPI & Tiến Trình Hoàn Thành
+ bản ghi
+Đang tải danh sách KPI...
+Lương Đề Xuất
+Lương Duyệt
+Traffic Đăng Ký / Duyệt
+Tiến Trình Đạt (% Processing Bar)
+Đăng Ký KPI Traffic Tháng
+Tháng đăng ký KPI
+Lượng traffic mong muốn đạt KPI (Views)
+Ví dụ: 50000
+ triệu
+Ghi chú / Kế hoạch cam kết (Tùy chọn)
+Ví dụ: Kế hoạch đẩy mạnh viết bài chủ đề Du lịch và tương tác trên 3 Fanpage chính...
+Gửi Đăng Ký KPI
+Phê Duyệt KPI Traffic
+Đang mở trình biên tập bài viết...
+Đăng nhập thất bại. Vui lòng kiểm tra lại email/mật khẩu.
+Không thể kết nối đến máy chủ API.
+Thêm domain bọc thành công!
+Lỗi lưu cấu hình domain bọc.
+Đã xóa domain bọc thành công.
+Lỗi xóa domain bọc.
+Lỗi thực hiện Ping.
+Lỗi kiểm tra token.
+Đã gửi bài viết lên hệ thống chờ kiểm duyệt.
+Lỗi gửi duyệt.
+Đã trả bài viết về nháp của nhân viên.
+Giao dịch phê duyệt thất bại.
+Lỗi thêm chủ đề.
+Lỗi kết nối.
+Đã cập nhật chủ đề!
+Lỗi cập nhật chủ đề.
+Lỗi thêm ngôn ngữ.
+Đã cập nhật ngôn ngữ!
+Lỗi cập nhật ngôn ngữ.
+Lỗi thêm quốc gia.
+Đã cập nhật quốc gia!
+Lỗi cập nhật quốc gia.
+Lỗi thêm nhóm.
+Lỗi cập nhật tên nhóm.
+Lỗi cập nhật nhân sự.
+Gán quyền thành công!
+Cập nhật Fanpage thành công!
+Lỗi cập nhật Fanpage.
+Cập nhật Website thành công!
+Lỗi cập nhật Website.
+đối tượng
+chủ đề
+ngôn ngữ
+quốc gia
+bài viết
+nhân sự
+Vui lòng chọn Fanpage mục tiêu đăng bài.
+Đã cập nhật bài viết thành công.
+Đã tạo bài viết mới thành công.
+Mở rộng menu
+Thu nhỏ menu
+Thống kê bài viết
+Traffic theo ngày
+Báo cáo doanh thu
+Tổng quan
+Danh sách
+Báo cáo bài viết
+Báo cáo Fanpage
+Traffic theo tháng
+Chấm công & Bảng lương
+Quản lý Fanpages
+Danh sách Pages
+Đăng xuất
+Thống Kê Traffic Theo Tháng
+Theo dõi hiệu suất views, tương tác và phân bổ traffic các trang Fanpage của bạn theo từng tháng.
+Quản Lý & Duyệt KPI Traffic Nhân Sự
+Đăng Ký & Mục Tiêu KPI Traffic
+Chuyển sang giao diện Tối
+Thêm nhân sự
+Thêm Team mới
+Tích hợp Fanpage
+Thêm Website Vệ tinh
+Viết bài mới
+Cảnh báo khẩn cấp (Uptime Incident Detected)
+Thêm Chủ Đề Mới
+Bắt buộc kiểm duyệt bài viết (Yêu cầu duyệt)
+Tự động duyệt bài viết (Bỏ qua duyệt)
+Ghi chú
+Nhập ghi chú hoặc thông tin bổ sung...
+Tạo tài khoản & Gửi Email kích hoạt
+Hồ Sơ Chi Tiết Nhân Viên
+Vô hiệu hóa
+Mã nhân viên
+Chưa thiết lập
+Chức vụ
+Tài khoản (Username)
+Thư điện tử (Email)
+Số điện thoại
+Chưa cập nhật
+Ngày sinh
+Ngày vào làm
+Quê quán
+Trường học
+Ngành học
+Chưa khởi tạo
+Ghi chú / Thông tin thêm
+Lưu thay đổi
+Phân Quyền Fanpage: 
+bài/ngày
+Gỡ bỏ
+Lưu phân quyền
+Tích Hợp Fanpage Mới
+Quốc gia mục tiêu (Geo)
+Ngôn ngữ chính
+(Không bắt buộc)
+Nhập Access Token dài hạn của Page (Để trống nếu chưa có)...
+Trạng thái fanpage
+Tình trạng
+Website vệ tinh liên kết
+Trạng thái Token
+Active (Hoạt động)
+Token Expired (Hết hạn)
+Die (Page bị chặn/hủy)
+Ngôn ngữ
+Google Analytics 4 Property ID (Bắt buộc để sync KPI)
+WordPress REST API key / Application Password (Để đăng bài tự động)
+Tên miền hiển thị Ads (Ads Website)
+e.g. yeuthucung-ads.com (Để trống nếu không có)
+Khai báo Website
+Chỉnh Sửa Website Vệ Tinh
+Website Vệ tinh
+nhóm (team)
+ không?
+Từ chối bài viết (Reject)
+Phê duyệt & Xuất bản (Approve)
+Domain bọc (Vercel)
+Chủ đề (Niche)
+Quốc gia
+Cập nhật
+Thêm mới
+Không tìm thấy domain bọc nào phù hợp với bộ lọc.
+Đăng nhập Hệ thống

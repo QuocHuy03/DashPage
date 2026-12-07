@@ -1,0 +1,280 @@
+=== PATHS ===
+POST   /api/auth/login                                                [Authentication] Login
+POST   /api/auth/login-json                                           [Authentication] Login Json
+GET    /api/auth/me                                                   [Authentication] Get Me
+GET    /api/users                                                     [Users] Get Users
+POST   /api/users                                                     [Users] Create User
+GET    /api/users/me/fanpages                                         [Users] Get My Fanpages
+GET    /api/users/{user_id}                                           [Users] Get User
+PUT    /api/users/{user_id}                                           [Users] Update User
+DELETE /api/users/{user_id}                                           [Users] Delete User
+GET    /api/users/{user_id}/api-key                                   [Users] Get User Api Key
+POST   /api/users/{user_id}/regenerate-api-key                        [Users] Regenerate User Api Key
+DELETE /api/users/{user_id}/revoke-api-key                            [Users] Revoke User Api Key
+GET    /api/users/report/views                                        [Users] Get Users Views Report
+GET    /api/users/report/hr                                           [Users] Get Hr Report
+GET    /api/users/all/fanpages-stats                                  [Users] Get All Users Fanpages Stats
+GET    /api/users/me/views-stats                                      [Users] Get My Views Stats
+GET    /api/users/me/fanpages-stats                                   [Users] Get My Fanpages Stats
+GET    /api/users/{user_id}/fanpages                                  [Users] Get User Fanpages
+GET    /api/users/{user_id}/fanpages-report                           [Users] Get User Fanpages Report
+POST   /api/users/assign-fanpages                                     [Users] Assign Fanpages
+GET    /api/users/report/monthly-traffic                              [Users] Get Users Monthly Traffic Report
+GET    /api/traffic/daily                                             [Traffic KPI] Get Daily Traffic
+GET    /api/traffic/report                                            [Traffic KPI] Get Kpi Report
+POST   /api/traffic/sync                                              [Traffic KPI] Sync Traffic Data
+GET    /api/fanpages                                                  [Fanpages] Get Fanpages
+POST   /api/fanpages                                                  [Fanpages] Create Fanpage
+GET    /api/fanpages/stats/overview                                   [Fanpages] Get Fanpages Stats Overview
+GET    /api/fanpages/lock-statuses                                    [Fanpages] Get All Lock Statuses
+GET    /api/fanpages/status-requests                                  [Fanpages] Get Fanpage Status Requests
+POST   /api/fanpages/status-requests                                  [Fanpages] Create Fanpage Status Request
+GET    /api/fanpages/holding-history                                  [Fanpages] Get Page Holding History
+POST   /api/fanpages/status-requests/{request_id}/review              [Fanpages] Review Fanpage Status Request
+GET    /api/fanpages/post-limit-requests                              [Fanpages] Get Fanpage Post Limit Requests
+POST   /api/fanpages/post-limit-requests                              [Fanpages] Create Fanpage Post Limit Request
+POST   /api/fanpages/post-limit-requests/{request_id}/review          [Fanpages] Review Fanpage Post Limit Request
+GET    /api/fanpages/user-traffic-report                              [Fanpages] Get User Traffic Report
+GET    /api/fanpages/{page_id}                                        [Fanpages] Get Fanpage
+PUT    /api/fanpages/{page_id}                                        [Fanpages] Update Fanpage
+DELETE /api/fanpages/{page_id}                                        [Fanpages] Delete Fanpage
+GET    /api/fanpages/{page_id}/users                                  [Fanpages] Get Assigned Users
+POST   /api/fanpages/{page_id}/users                                  [Fanpages] Assign User To Fanpage
+POST   /api/fanpages/{page_id}/check-token                            [Fanpages] Check Page Token
+GET    /api/fanpages/{page_id}/tokens                                 [Fanpages] Get Page Tokens
+POST   /api/fanpages/{page_id}/tokens                                 [Fanpages] Add Page Token
+PUT    /api/fanpages/{page_id}/tokens/{token_id}                      [Fanpages] Update Page Token
+DELETE /api/fanpages/{page_id}/tokens/{token_id}                      [Fanpages] Delete Page Token
+POST   /api/fanpages/{page_id}/tokens/{token_id}/check                [Fanpages] Check Single Page Token
+GET    /api/fanpages/{page_id}/lock-status                            [Fanpages] Get Lock Status
+POST   /api/fanpages/{page_id}/lock                                   [Fanpages] Acquire Lock
+POST   /api/fanpages/{page_id}/unlock                                 [Fanpages] Release Lock
+GET    /api/fanpages/{page_id}/cloaked-domains                        [Fanpages] Get Fanpage Cloaked Domains
+DELETE /api/fanpages/{page_id}/users/{user_id}                        [Fanpages] Unassign User From Fanpage
+GET    /api/websites                                                  [Websites] Get Websites
+POST   /api/websites                                                  [Websites] Create Website
+GET    /api/websites/{site_id}                                        [Websites] Get Website
+PUT    /api/websites/{site_id}                                        [Websites] Update Website
+DELETE /api/websites/{site_id}                                        [Websites] Delete Website
+POST   /api/websites/{site_id}/ping                                   [Websites] Ping Website
+GET    /api/websites/alerts/logs                                      [Websites] Get Uptime Alerts
+GET    /api/posts                                                     [Posts & Cross-posting] Get Posts
+POST   /api/posts                                                     [Posts & Cross-posting] Create Post
+GET    /api/posts/recent-first-comments                               [Posts & Cross-posting] Get Recent First Comments
+GET    /api/posts/{post_id}                                           [Posts & Cross-posting] Get Post
+PUT    /api/posts/{post_id}                                           [Posts & Cross-posting] Update Post
+DELETE /api/posts/{post_id}                                           [Posts & Cross-posting] Delete Post
+POST   /api/posts/{post_id}/submit                                    [Posts & Cross-posting] Submit Post For Review
+POST   /api/posts/{post_id}/review                                    [Posts & Cross-posting] Review Post
+POST   /api/posts/{post_id}/publish                                   [Posts & Cross-posting] Trigger Publish
+GET    /api/posts/logs/audit                                          [Posts & Cross-posting] Get Distribution Logs
+POST   /api/posts/{post_id}/publish-facebook                          [Posts & Cross-posting] Publish To Facebook
+GET    /api/categories                                                [Categories] Get Categories
+POST   /api/categories                                                [Categories] Create Category
+PUT    /api/categories/{cat_id}                                       [Categories] Update Category
+DELETE /api/categories/{cat_id}                                       [Categories] Delete Category
+GET    /api/languages                                                 [Languages] Get Languages
+POST   /api/languages                                                 [Languages] Create Language
+PUT    /api/languages/{code}                                          [Languages] Update Language
+DELETE /api/languages/{code}                                          [Languages] Delete Language
+GET    /api/countries                                                 [Countries] Get Countries
+POST   /api/countries                                                 [Countries] Create Country
+PUT    /api/countries/{code}                                          [Countries] Update Country
+DELETE /api/countries/{code}                                          [Countries] Delete Country
+GET    /api/cloaked-domains                                           [Cloaked Domains] Get Cloaked Domains
+POST   /api/cloaked-domains                                           [Cloaked Domains] Create Cloaked Domain
+PUT    /api/cloaked-domains/{domain_id}                               [Cloaked Domains] Update Cloaked Domain
+DELETE /api/cloaked-domains/{domain_id}                               [Cloaked Domains] Delete Cloaked Domain
+GET    /api/traffic-analytics/total-views                             [Traffic Analytics] Get Total Traffic Views
+GET    /api/traffic-analytics                                         [Traffic Analytics] Get Traffic Analytics
+POST   /api/traffic-analytics                                         [Traffic Analytics] Create Traffic Analytics
+PUT    /api/traffic-analytics/{analytics_id}                          [Traffic Analytics] Update Traffic Analytics
+DELETE /api/traffic-analytics/{analytics_id}                          [Traffic Analytics] Delete Traffic Analytics
+GET    /api/teams                                                     [Teams] Get Teams
+POST   /api/teams                                                     [Teams] Create Team
+PUT    /api/teams/{team_id}                                           [Teams] Update Team
+DELETE /api/teams/{team_id}                                           [Teams] Delete Team
+POST   /api/spy-ideas/check-link                                      [Spy Ideas] Check Duplicate Link
+GET    /api/spy-ideas                                                 [Spy Ideas] Get Spy Ideas
+POST   /api/spy-ideas                                                 [Spy Ideas] Create Spy Idea
+PATCH  /api/spy-ideas/{idea_id}                                       [Spy Ideas] Update Spy Idea
+DELETE /api/spy-ideas/{idea_id}                                       [Spy Ideas] Delete Spy Idea
+GET    /api/system-logs/login-history                                 [System Logs] Get Login History
+GET    /api/system-logs/activity-logs                                 [System Logs] Get Activity Logs
+GET    /api/settings                                                  [System Settings] Get Settings
+GET    /api/settings/company_daily_post_target                        [System Settings] Get Company Daily Post Target
+GET    /api/settings/company-daily-post-target                        [System Settings] Get Company Daily Post Target
+PUT    /api/settings/{key}                                            [System Settings] Update Setting
+POST   /api/settings/test-telegram                                    [System Settings] Test Telegram
+POST   /api/settings/trigger-report                                   [System Settings] Trigger Report
+POST   /api/settings/trigger-traffic-report                           [System Settings] Trigger Traffic Report
+POST   /api/settings/trigger-morning-leader-report                    [System Settings] Trigger Morning Leader Report
+GET    /api/ga4-domains                                               [GA4 Domains] Get Ga4 Domains
+POST   /api/ga4-domains                                               [GA4 Domains] Create Ga4 Domain
+PUT    /api/ga4-domains/{domain_id}                                   [GA4 Domains] Update Ga4 Domain
+DELETE /api/ga4-domains/{domain_id}                                   [GA4 Domains] Delete Ga4 Domain
+POST   /api/ga4-domains/sync                                          [GA4 Domains] Sync Ga4 Traffic
+GET    /api/ga4-domains/daily-traffic                                 [GA4 Domains] Get Daily Traffic
+POST   /api/ga4-domains/daily-traffic/sync                            [GA4 Domains] Sync Daily Traffic Route
+GET    /api/ga4-domains/daily-revenue                                 [GA4 Domains] Get Daily Revenue
+GET    /api/ga4-domains/daily-revenue/breakdown                       [GA4 Domains] Get Daily Revenue Breakdown
+POST   /api/ga4-domains/daily-revenue/update                          [GA4 Domains] Update Daily Revenue
+POST   /api/attendance/publish                                        [Attendance & Payroll] Publish Timekeeper Data
+GET    /api/attendance/timekeeper-logs                                [Attendance & Payroll] Get Timekeeper Logs
+POST   /api/attendance/reanalyze-logs                                 [Attendance & Payroll] Reanalyze Timekeeper Logs
+GET    /api/attendance                                                [Attendance & Payroll] Get Attendance List
+POST   /api/attendance                                                [Attendance & Payroll] Create Attendance
+GET    /api/attendance/summary                                        [Attendance & Payroll] Get Attendance Monthly Summary
+POST   /api/attendance/user-quota                                     [Attendance & Payroll] Update User Violation Quota
+PUT    /api/attendance/user-quota                                     [Attendance & Payroll] Update User Violation Quota
+POST   /api/attendance/user-quota/{user_id}                           [Attendance & Payroll] Update User Violation Quota
+PUT    /api/attendance/user-quota/{user_id}                           [Attendance & Payroll] Update User Violation Quota
+PUT    /api/attendance/{id}                                           [Attendance & Payroll] Update Attendance
+DELETE /api/attendance/{id}                                           [Attendance & Payroll] Delete Attendance
+GET    /api/attendance/quota-status                                   [Attendance & Payroll] Get User Quota Status
+POST   /api/attendance/requests                                       [Attendance & Payroll] Submit Violation Request
+GET    /api/attendance/requests                                       [Attendance & Payroll] Get Violation Requests
+POST   /api/attendance/requests/{id}/review                           [Attendance & Payroll] Review Violation Request
+DELETE /api/attendance/requests/{id}                                  [Attendance & Payroll] Delete Violation Request
+GET    /api/payroll/user-salary-configs                               [Attendance & Payroll] Get User Salary Configs
+POST   /api/payroll/user-salary-config/{user_id}                      [Attendance & Payroll] Update User Salary Config
+PUT    /api/payroll/user-salary-config/{user_id}                      [Attendance & Payroll] Update User Salary Config
+PUT    /api/payroll/user-salary-config                                [Attendance & Payroll] Update User Salary Config Body
+POST   /api/payroll/user-salary-config                                [Attendance & Payroll] Update User Salary Config Body
+GET    /api/payroll/standard-hours                                    [Attendance & Payroll] Get Monthly Standard Hours Endpoint
+POST   /api/payroll/standard-hours                                    [Attendance & Payroll] Update Monthly Standard Hours
+PUT    /api/payroll/standard-hours                                    [Attendance & Payroll] Update Monthly Standard Hours
+GET    /api/payroll                                                   [Attendance & Payroll] Get Payroll List
+POST   /api/payroll                                                   [Attendance & Payroll] Create Or Update Payroll
+PUT    /api/payroll/{id}                                              [Attendance & Payroll] Update Payroll
+DELETE /api/payroll/{id}                                              [Attendance & Payroll] Delete Payroll
+POST   /api/payroll/calculate-auto                                    [Attendance & Payroll] Auto Generate Monthly Payroll
+PUT    /api/payroll/sync-user/{user_id}                               [Attendance & Payroll] Sync Single User Payroll Endpoint
+POST   /api/payroll/sync-user/{user_id}                               [Attendance & Payroll] Sync Single User Payroll Endpoint
+GET    /api/kpi/my-registrations                                      [kpi] Get My Kpi Registrations
+GET    /api/kpi/active-kpi                                            [kpi] Get Active Kpi
+POST   /api/kpi/register                                              [kpi] Register Kpi
+PUT    /api/kpi/{registration_id}                                     [kpi] Update My Kpi
+DELETE /api/kpi/{registration_id}                                     [kpi] Delete My Kpi
+GET    /api/kpi/admin/overview                                        [kpi] Get Admin Kpi Overview
+POST   /api/kpi/{registration_id}/approve                             [kpi] Approve Kpi
+POST   /api/kpi/{registration_id}/reject                              [kpi] Reject Kpi
+PUT    /api/kpi/admin/{registration_id}                               [kpi] Admin Update Kpi
+GET    /api/videos/audios                                             [Auto Video Generation] Get Audios
+POST   /api/videos/create                                             [Auto Video Generation] Create Video
+GET    /api/videos/status/{job_id}                                    [Auto Video Generation] Get Video Status
+GET    /api/videos/file/{job_id}                                      [Auto Video Generation] Stream Video File
+POST   /api/videos/save-to-post                                       [Auto Video Generation] Save Video To Post
+POST   /api/ai/start-generation                                       [AI Writer] Start Ai Generation
+GET    /api/ai/config                                                 [AI Writer] Get Ai Public Config
+POST   /api/ai/test-connection                                        [AI Writer] Test Ai Connection
+GET    /api                                                           [] Root
+
+=== SCHEMAS ===
+ApiKeyResponse: user_id:integer, username:string, api_key:string|null, message:string
+AttendanceCreate: user_id:integer, work_date:string, check_in:string|null, check_out:string|null, total_hours:number|null, late_minutes:integer|null, early_leave_minutes:integer|null, status:string|null, note:string|null
+AttendanceMonthlySummary: user_id:integer, user_name:string|null, employee_code:string|null, position:string|null, month:string, total_days:integer, total_hours:number, late_count:integer, late_minutes:integer, early_leave_count:integer, early_leave_minutes:integer, on_time_days:integer
+AttendanceResponse: id:integer, user_id:integer, work_date:string, check_in:string|null, check_out:string|null, total_hours:number, late_minutes:integer, early_leave_minutes:integer, status:string, note:string|null, created_at:string, updated_at:string, user_name:string|null, employee_code:string|null
+AttendanceUpdate: user_id:integer|null, work_date:string|null, check_in:string|null, check_out:string|null, total_hours:number|null, late_minutes:integer|null, early_leave_minutes:integer|null, status:string|null, note:string|null
+AttendanceViolationRequestCreate: work_date:string, request_type:string, session:string|null, leave_days:number|null, reason:string, suggested_time:string|null
+AttendanceViolationRequestResponse: id:integer, user_id:integer, work_date:string, request_type:string, session:string|null, leave_days:number|null, reason:string, suggested_time:string|null, status:string, approver_id:integer|null, admin_note:string|null, created_at:string, updated_at:string, user_name:string|null, employee_code:string|null, approver_name:string|null
+AttendanceViolationRequestReview: status:string, admin_note:string|null
+Body_login_api_auth_login_post: grant_type:string|null, username:string, password:string, scope:string, client_id:string|null, client_secret:string|null
+CategoryCreate: name:string, slug:string
+CategoryResponse: name:string, slug:string, id:integer, created_at:string
+CategoryUpdate: name:string|null, slug:string|null
+CloakedDomainCreate: domain:string, website_id:integer, category_id:integer, lang_code:string, country_code:string
+CloakedDomainResponse: domain:string, website_id:integer, category_id:integer, lang_code:string, country_code:string, id:integer, created_at:string, category:CategoryResponse|null, language:LanguageResponse|null, country:CountryResponse|null
+CloakedDomainUpdate: domain:string|null, website_id:integer|null, category_id:integer|null, lang_code:string|null, country_code:string|null
+CountryCreate: code:string, name:string
+CountryResponse: code:string, name:string
+CountryUpdate: name:string|null
+DailyRevenueUpdateItem: date:string, revenue:number, impressions:integer
+DailyRevenueUpdateRequest: domain_id:integer, updates:array
+FacebookPublishRequest: fanpage_title:string|null, image_url:string|null, scheduled_at:string|null, first_comment_text:string|null, first_comment_link:string|null, manual_link:string|null
+FanpageAssignmentDetail: fanpage_id:integer, daily_post_limit:integer
+FanpageCreate: fb_page_id:string, page_name:string, category_id:integer, lang_code:string, country_code:string, access_token:string|null, status:string, activity_status:string, engagement_status:string, website_ids:array
+FanpagePostLimitItem: fanpage_id:integer, page_name:string|null, old_limit:integer, new_limit:integer
+FanpagePostLimitRequestCreate: fanpage_id:integer|null, requested_limit:integer|null, limits:array|null, note:string
+FanpagePostLimitRequestResponse: id:integer, user_id:integer, team_id:integer|null, fanpage_id:integer|null, requested_limit:integer|null, limits_detail:string|null, total_requested_limit:integer, note:string|null, status:string, approver_id:integer|null, rejection_note:string|null, created_at:string, updated_at:string, user_name:string|null, fanpage_name:string|null, approver_name:string|null, team_name:string|null
+FanpagePostLimitRequestReview: action:string, rejection_note:string|null
+FanpageResponse: id:integer, fb_page_id:string, page_name:string, category_id:integer, lang_code:string, country_code:string, access_token:string|null, status:string, activity_status:string, engagement_status:string, created_at:string, category:CategoryResponse|null, language:LanguageResponse|null, website_ids:array, tokens:array, daily_post_limit:integer|null
+FanpageStatusRequestCreate: fanpage_id:integer, requested_activity_status:string, requested_engagement_status:string, note:string|null
+FanpageStatusRequestResponse: id:integer, fanpage_id:integer, user_id:integer, team_id:integer|null, requested_activity_status:string, requested_engagement_status:string, note:string|null, status:string, approver_id:integer|null, rejection_note:string|null, created_at:string, updated_at:string, user_name:string|null, fanpage_name:string|null, approver_name:string|null, team_name:string|null
+FanpageStatusRequestReview: action:string, rejection_note:string|null
+FanpageTokenCreate: token_name:string, access_token:string, status:string
+FanpageTokenResponse: id:integer, fanpage_id:integer, token_name:string, access_token:string, status:string, created_at:string, updated_at:string
+FanpageTokenUpdate: token_name:string|null, access_token:string|null, status:string|null
+FanpageUpdate: page_name:string|null, category_id:integer|null, lang_code:string|null, country_code:string|null, access_token:string|null, status:string|null, activity_status:string|null, engagement_status:string|null, website_ids:array|null
+FanpageUserAssign: user_id:integer, role_on_page:string, daily_post_limit:integer
+GA4DomainCreate: domain:string, ga4_id:string, status:string|null, advertisers:string|null, country_code:string|null
+GA4DomainResponse: id:integer, domain:string, ga4_id:string, status:string, advertisers:string|null, country_code:string|null, country:CountryResponse|null, created_at:string
+GA4DomainUpdate: domain:string|null, ga4_id:string|null, status:string|null, advertisers:string|null, country_code:string|null
+HTTPValidationError: detail:array
+KPIAdminOverviewResponse: month:string|null, summary:KPIAdminOverviewSummary, registrations:array
+KPIAdminOverviewSummary: total_registered:integer, pending_count:integer, approved_count:integer, rejected_count:integer, achieved_count:integer, total_target_traffic:integer, total_actual_traffic:integer
+KPIApproveRequest: approved_base_salary:number, approved_target_traffic:integer|null, admin_note:string|null, apply_to_user_profile:boolean|null
+KPIRegistrationCreate: month:string, target_traffic:integer, expected_base_salary:number, note:string|null
+KPIRegistrationResponse: id:integer, user_id:integer, user_name:string|null, username:string|null, team_name:string|null, month:string, target_traffic:integer, expected_base_salary:number, approved_target_traffic:integer|null, approved_base_salary:number|null, note:string|null, admin_note:string|null, status:string, approver_id:integer|null, approver_name:string|null, created_at:string, updated_at:string, actual_traffic:integer, percentage:number, is_achieved:boolean, remaining_traffic:integer
+KPIRegistrationUpdate: target_traffic:integer|null, expected_base_salary:number|null, note:string|null
+KPIRejectRequest: admin_note:string|null
+KPIReportResponse: summary:array
+LanguageCreate: code:string, name:string
+LanguageResponse: code:string, name:string
+LanguageUpdate: name:string|null
+MonthlyStandardHoursResponse: month:string, standard_working_hours:number
+MonthlyStandardHoursUpdate: month:string, standard_working_hours:number, recalculate_payroll:boolean|null
+PageHoldingHistoryResponse: id:integer, user_id:integer, fanpage_id:integer, assigned_at:string, removed_at:string, reason:string|null, user_name:string|null, fanpage_name:string|null, fb_page_id:string|null
+PaginatedPostResponse: items:array, total:integer, page:integer, limit:integer
+PaginatedTimekeeperLogResponse: items:array, total:integer, page:integer, limit:integer
+PaginatedUserActivityLogResponse: items:array, total:integer, page:integer, limit:integer
+PaginatedUserLoginHistoryResponse: items:array, total:integer, page:integer, limit:integer
+PayrollCreate: user_id:integer, month:string, contract_base_salary:number|null, total_working_hours:number|null, standard_working_hours:number|null, monthly_traffic:number|null, traffic_rate:number|null, base_salary:number, traffic_salary:number, position_salary:number, quarterly_bonus:number, late_count:integer|null, fines:number, advances:number, allowance:number, note:string|null, status:string|null
+PayrollResponse: id:integer, user_id:integer, month:string, contract_base_salary:number|null, total_working_hours:number|null, standard_working_hours:number|null, monthly_traffic:number|null, traffic_rate:number|null, base_salary:number, traffic_salary:number, position_salary:number, quarterly_bonus:number, late_count:integer|null, fines:number, advances:number, allowance:number, net_salary:number, note:string|null, status:string, created_at:string, updated_at:string, user_name:string|null, employee_code:string|null, user_role:string|null, user_status:string|null
+PayrollUpdate: user_id:integer|null, month:string|null, contract_base_salary:number|null, total_working_hours:number|null, standard_working_hours:number|null, monthly_traffic:number|null, traffic_rate:number|null, base_salary:number|null, traffic_salary:number|null, position_salary:number|null, quarterly_bonus:number|null, late_count:integer|null, fines:number|null, advances:number|null, allowance:number|null, note:string|null, status:string|null
+PostApproveReject: action:string, reject_note:string|null
+PostCreate: title:string, slug:string|null, content:string, fanpage_title:string|null, image_url:string|null, scheduled_at:string|null, cloaked_domain_id:integer|null, distributions:array, first_comment_text:string|null, first_comment_link:string|null, publish_type:string, video_url:string|null, original_title:string|null, ai_suggested_title:string|null, ai_suggested_caption:string|null
+PostDistributionCreate: platform:string, target_id:integer
+PostDistributionResponse: id:integer, post_id:integer, platform:string, target_id:integer, external_link:string|null, status:string, api_response:string|null, published_at:string|null, scheduled_at:string|null
+PostResponse: id:integer, title:string, slug:string|null, content:string, fanpage_title:string|null, image_url:string|null, author_id:integer, manager_id:integer|null, status:string, reject_note:string|null, scheduled_at:string|null, cloaked_domain_id:integer|null, created_at:string, updated_at:string, author:UserResponse|null, manager:UserResponse|null, distributions:array, cloaked_domain:CloakedDomainResponse|null, first_comment_text:string|null, first_comment_link:string|null, publish_type:string, video_url:string|null, original_title:string|null, ai_suggested_title:string|null, ai_suggested_caption:string|null
+PostUpdate: title:string|null, slug:string|null, content:string|null, fanpage_title:string|null, image_url:string|null, status:string|null, reject_note:string|null, scheduled_at:string|null, cloaked_domain_id:integer|null, distributions:array|null, first_comment_text:string|null, first_comment_link:string|null, publish_type:string|null, video_url:string|null, original_title:string|null, ai_suggested_title:string|null, ai_suggested_caption:string|null
+SaveVideoToPostRequest: post_id:integer, video_url:string
+ScrapedPostData: title:string|null, likes:integer|null, comments:integer|null, shares:integer|null, thumb_url:string|null, posted_at:string|null
+SpyIdeaCheckRequest: post_link:string
+SpyIdeaCheckResponse: exists:boolean, submitted_by:string|null, parent_id:integer|null, scraped_data:ScrapedPostData|null
+SpyIdeaCreate: post_link:string, language:string, topic:string, country_code:string|null, likes:integer|null, comments:integer|null, shares:integer|null, title:string, thumb_url:string|null, posted_at:string|null, analysis:string, core_emotion:string|null, click_trigger:string|null
+SpyIdeaResponse: id:integer, post_link:string, language:string, topic:string, country_code:string|null, likes:integer, comments:integer, shares:integer, title:string, thumb_url:string|null, posted_at:string|null, analysis:string, status:string, author_id:integer, parent_id:integer|null, created_at:string, author_name:string|null, parent_title:string|null, core_emotion:string|null, click_trigger:string|null
+SpyIdeaUpdate: core_emotion:string|null, click_trigger:string|null
+StartAIGenerationRequest: title:string, fanpage_id:integer, scheduled_at:string|null, cloaked_domain_id:integer|null, publish_type:string, first_comment_text:string|null, first_comment_link:string|null, image_url:string|null, target_words:integer|null
+SystemSettingResponse: key:string, value:string|null, description:string|null
+SystemSettingUpdate: value:string|null
+TeamCreate: name:string
+TeamReportResponse: id:integer, name:string, created_at:string, members_count:integer, total_views:integer, total_clicks:integer, total_reach:integer
+TeamResponse: name:string, id:integer, created_at:string
+TeamUpdate: name:string|null
+TestAIRequest: provider:string|null, model:string|null, api_key:string|null, base_url:string|null
+TimekeeperLogResponse: id:integer, employee_code:string, user_id:integer|null, timestamp:string, created_at:string, user_name:string|null
+Token: access_token:string, token_type:string
+TrafficAnalyticsCreate: domain:string|null, slug:string, page_id:integer, category_id:integer, lang_code:string, country_code:string, views:integer, status:string|null, note:string|null, username:string, user_id:integer
+TrafficAnalyticsResponse: id:integer, domain:string|null, slug:string, page_id:integer, category_id:integer, lang_code:string, country_code:string, views:integer, created_at:string, updated_at:string, status:string, note:string|null, username:string, user_id:integer, page_name:string|null, category_name:string|null, lang_name:string|null, country_name:string|null
+TrafficAnalyticsUpdate: domain:string|null, slug:string|null, page_id:integer|null, category_id:integer|null, lang_code:string|null, country_code:string|null, views:integer|null, status:string|null, note:string|null, username:string|null, user_id:integer|null
+TrafficDailyResponse: user_id:integer, date:string, source_type:string, source_id:integer, views:integer, clicks:integer, reach:integer, id:integer, updated_at:string
+UserActivityLogResponse: id:integer, user_id:integer, action:string, description:string|null, ip_address:string|null, user_agent:string|null, created_at:string, user_name:string|null, user_email:string|null
+UserCreate: name:string, username:string, email:string, password:string, role:string, status:string, requires_review:boolean, team_id:integer|null, profile:UserProfileBase|null
+UserFanpageAssign: user_id:integer, fanpage_ids:array|null, fanpages:array|null, role_on_page:string
+UserLogin: email:string, password:string
+UserLoginHistoryResponse: id:integer, user_id:integer, ip_address:string|null, user_agent:string|null, login_at:string, user_name:string|null, user_email:string|null
+UserProfileBase: employee_code:string|null, date_of_birth:string|null, hire_date:string|null, hometown:string|null, school:string|null, major:string|null, telegram_username:string|null, telegram_id:string|null, position:string|null, phone_number:string|null, monthly_violation_quota:integer|null, annual_leave_days:number|null, max_leave_per_month:number|null, traffic_rate:number|null, base_salary:number|null, standard_working_hours:number|null, note:string|null
+UserProfileResponse: employee_code:string|null, date_of_birth:string|null, hire_date:string|null, hometown:string|null, school:string|null, major:string|null, telegram_username:string|null, telegram_id:string|null, position:string|null, phone_number:string|null, monthly_violation_quota:integer|null, annual_leave_days:number|null, max_leave_per_month:number|null, traffic_rate:number|null, base_salary:number|null, standard_working_hours:number|null, note:string|null, id:integer, user_id:integer
+UserQuotaStatusResponse: user_id:integer, user_name:string|null, month:string, quota:integer, used:integer, remaining:integer, can_submit:boolean, annual_leave_days:number, annual_leave_used:number, annual_leave_remaining:number, max_leave_per_month:number, month_leave_used:number, month_leave_remaining:number, can_submit_leave:boolean
+UserQuotaUpdate: user_id:integer|null, monthly_violation_quota:integer|null, annual_leave_days:number|null, max_leave_per_month:number|null
+UserResponse: id:integer, name:string, username:string, email:string, role:string, status:string, requires_review:boolean, api_key:string|null, team_id:integer|null, team:TeamResponse|null, created_at:string, profile:UserProfileResponse|null
+UserSalaryConfigResponse: user_id:integer, user_name:string|null, employee_code:string|null, role:string|null, position:string|null, base_salary:number|null, traffic_rate:number|null, standard_working_hours:number|null
+UserSalaryConfigUpdate: user_id:integer|null, base_salary:number|null, traffic_rate:number|null, standard_working_hours:number|null
+UserTrafficSummary: user_id:integer, user_name:string, total_views:integer, total_clicks:integer, total_reach:integer
+UserUpdate: name:string|null, username:string|null, email:string|null, password:string|null, role:string|null, status:string|null, requires_review:boolean|null, team_id:integer|null, profile:UserProfileBase|null
+ValidationError: loc:array, msg:string, type:string, input:, ctx:object
+VideoCreateRequest: post_id:integer|null, title:string, thumbnail_url:string, audio:string|null, aspect:string, duration:number|null, show_title:boolean, zoom:number|null, font:string|null
+WebsiteCreate: domain:string, category_id:integer, lang_code:string, country_code:string, ga_property_id:string|null, wp_api_key:string|null, uptime_status:string, ads_website:string|null, fanpage_ids:array
+WebsiteResponse: id:integer, domain:string, category_id:integer, lang_code:string, country_code:string, ga_property_id:string|null, wp_api_key:string|null, uptime_status:string, ads_website:string|null, created_at:string, category:CategoryResponse|null, language:LanguageResponse|null, fanpage_ids:array
+WebsiteUpdate: domain:string|null, category_id:integer|null, lang_code:string|null, country_code:string|null, ga_property_id:string|null, wp_api_key:string|null, uptime_status:string|null, ads_website:string|null, fanpage_ids:array|null
