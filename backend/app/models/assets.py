@@ -50,6 +50,8 @@ class Website(Base, TimestampMixin):
     ads_domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # BAT BUOC de sync KPI (F-06-03). Thieu -> traffic site nay khong vao bang luong.
     ga4_property_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Nha quang cao / mang ads cua domain (F-04-16) — loc pivot traffic (F-10-08).
+    advertiser: Mapped[str | None] = mapped_column(String(120), nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="building", nullable=False)
     platform: Mapped[str | None] = mapped_column(String(40), nullable=True)
 

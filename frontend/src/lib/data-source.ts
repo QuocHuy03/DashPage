@@ -87,6 +87,8 @@ export interface Holding {
   daily_post_limit: number
   posted_today: number
   missing_today: number
+  posted_week: number
+  posted_month: number
   role_on_page: string
   assigned_at: string
 }
@@ -376,6 +378,12 @@ export interface CloakedDomain {
   domain: string
   website_id: number
   website_domain: string | null
+  niche_id: number | null
+  niche_name: string | null
+  country_id: number | null
+  country_name: string | null
+  language_id: number | null
+  language_name: string | null
   is_active: boolean
   note: string | null
   created_at: string
@@ -588,8 +596,8 @@ export const ds = {
   /* --- traffic --- */
   traffic: (days: number) =>
     get<TrafficPoint[]>(`/traffic?days=${days}`),
-  trafficByWebsite: (days = 30) =>
-    get<Record<string, unknown>[]>(`/traffic/by-website?days=${days}`),
+  trafficByWebsite: (params: Record<string, unknown> = {}) =>
+    get<Record<string, unknown>[]>(`/traffic/by-website${qs(params)}`),
   trafficRecords: (params: Record<string, unknown> = {}) =>
     get<Record<string, unknown>[]>(`/traffic/records${qs(params)}`),
   createTrafficRecord: (body: Record<string, unknown>) =>
@@ -617,6 +625,8 @@ export const ds = {
     ),
   revenue: (params: Record<string, unknown> = {}) =>
     get<Record<string, unknown>[]>(`/traffic/revenue${qs(params)}`),
+  revenueByCountry: (params: Record<string, unknown> = {}) =>
+    get<Record<string, unknown>[]>(`/traffic/revenue/by-country${qs(params)}`),
   revenueSummary: (days = 30) =>
     get<Record<string, unknown>>(`/traffic/revenue/summary?days=${days}`),
   saveRevenue: (rows: Record<string, unknown>[]) => write(() => api.put("/traffic/revenue", rows)),

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException, Query, status
+from fastapi import BackgroundTasks, HTTPException, Query, status
 from sqlalchemy import func, select
 
 from app.api.deps import Db, Me, RequireAdmin, RequireManager, visible_ids
@@ -43,8 +43,15 @@ from app.schemas import (
     AttendancePatchIn,
 )
 from app.services import attendance as att_svc
-from app.services import audit, config_store, gates, payroll as payroll_svc
+from app.services import audit, config_store, gates, notify, payroll as payroll_svc
 from app.services.rbac import at_least
+
+EXPLANATION_LABEL = {
+    "late": "Giải trình đi muộn",
+    "forgot_checkin": "Quên quẹt thẻ vào",
+    "forgot_checkout": "Quên quẹt thẻ ra",
+    "leave": "Xin nghỉ phép",
+}
 
 router = CommitRouter(tags=["hrm"])
 
@@ -318,7 +325,9 @@ async def my_quota(db: Db, user: Me, period: str | None = None) -> ExplanationQu
 
 
 @explanations.post("", response_model=ExplanationOut, status_code=201)
-async def create_explanation(db: Db, user: Me, payload: ExplanationIn) -> ExplanationOut:
+async def create_explanation(
+    db: Db, user: Me, payload: ExplanationIn, tasks: BackgroundTasks
+) -> ExplanationOut:
     """F-13-11..17 — bon loai don, co han muc thang va han muc phep nam."""
     period = period_of(payload.target_date)
     quota = user.explanation_quota or await config_store.get_int(db, "explanation_quota", 3)
@@ -372,6 +381,13 @@ async def create_explanation(db: Db, user: Me, payload: ExplanationIn) -> Explan
     await audit.log(
         db, actor=user, action="explanation.create", entity="explanation", entity_id=row.id,
         summary=f"Gửi đơn {payload.kind} ngày {payload.target_date}",
+    )
+    tasks.add_task(
+        notify.announce_request,
+        "Đơn giải trình / nghỉ phép mới",
+        user.full_name,
+        f"{EXPLANATION_LABEL.get(payload.kind, payload.kind)} ngày "
+        f"{payload.target_date:%d/%m/%Y}",
     )
     return ExplanationOut(
         **{c.name: getattr(row, c.name) for c in Explanation.__table__.columns},

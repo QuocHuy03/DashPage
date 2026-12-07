@@ -168,6 +168,8 @@ class HoldingOut(BaseModel):
     daily_post_limit: int
     posted_today: int
     missing_today: int
+    posted_week: int = 0
+    posted_month: int = 0
     role_on_page: str
     assigned_at: datetime
 
@@ -381,6 +383,9 @@ class WebsiteOut(ApiModel):
     wrap_domain: str | None
     ads_domain: str | None = None
     ga4_property_id: str | None
+    advertiser: str | None = None
+    country_id: int | None = None
+    country_name: str | None = None
     status: WebsiteStatus
     pages_count: int
     posts_count: int
@@ -395,6 +400,7 @@ class WebsiteCreate(BaseModel):
     wrap_domain: str | None = None
     ads_domain: str | None = None
     ga4_property_id: str | None = None
+    advertiser: str | None = Field(default=None, max_length=120)
     status: WebsiteStatus = "building"
     platform: str | None = None
     team_id: int | None = None
@@ -413,6 +419,7 @@ class WebsiteUpdate(BaseModel):
     wrap_domain: str | None = None
     ads_domain: str | None = None
     ga4_property_id: str | None = None
+    advertiser: str | None = Field(default=None, max_length=120)
     status: WebsiteStatus | None = None
     platform: str | None = None
     team_id: int | None = None
@@ -430,6 +437,12 @@ class CloakedDomainOut(ApiModel):
     domain: str
     website_id: int
     website_domain: str | None = None
+    niche_id: int | None = None
+    niche_name: str | None = None
+    country_id: int | None = None
+    country_name: str | None = None
+    language_id: int | None = None
+    language_name: str | None = None
     is_active: bool
     note: str | None
     created_at: datetime

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import HTTPException, Query, status
+from fastapi import BackgroundTasks, HTTPException, Query, status
 from sqlalchemy import func, select
 
 from app.api.deps import Db, Me, RequireAdmin, visible_ids
@@ -17,7 +17,7 @@ from app.schemas import (
     KpiRowOut,
     Ok,
 )
-from app.services import audit, kpi as kpi_svc
+from app.services import audit, notify, kpi as kpi_svc
 from app.services.rbac import at_least
 
 router = CommitRouter(prefix="/kpi", tags=["kpi"])
@@ -94,7 +94,9 @@ async def registration_stats(db: Db, user: RequireAdmin, period: str | None = No
 
 
 @router.post("/registrations", response_model=KpiRegistrationOut, status_code=201)
-async def register(db: Db, user: Me, payload: KpiRegistrationIn) -> KpiRegistrationOut:
+async def register(
+    db: Db, user: Me, payload: KpiRegistrationIn, tasks: BackgroundTasks
+) -> KpiRegistrationOut:
     """F-12-01. Nguoi khac chi dang ky ho duoc khi la leader tro len."""
     target_user_id = user.id
     if payload.user_id and payload.user_id != user.id:
@@ -132,6 +134,12 @@ async def register(db: Db, user: Me, payload: KpiRegistrationIn) -> KpiRegistrat
     await audit.log(
         db, actor=user, action="kpi.register", entity="kpi", entity_id=row.id,
         summary=f"Đăng ký KPI {payload.period}: {payload.target_traffic:,} views",
+    )
+    tasks.add_task(
+        notify.announce_request,
+        f"Đăng ký KPI {payload.period} chờ duyệt",
+        user.full_name,
+        f"Mục tiêu {payload.target_traffic:,} views".replace(",", "."),
     )
     return KpiRegistrationOut(
         **{c.name: getattr(row, c.name) for c in KpiRegistration.__table__.columns}

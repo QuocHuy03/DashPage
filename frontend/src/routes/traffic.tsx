@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { ExternalLink, Info, Pencil, Plus, RefreshCw, Save, Trash2 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -30,10 +30,10 @@ import { DataTable } from "@/components/common/data-table"
 import { TrafficChart } from "@/components/charts/traffic-chart"
 import { useAction } from "@/hooks/use-action"
 import { ds } from "@/lib/data-source"
-import { todayInput } from "@/lib/period"
+import { DATE_PRESETS, presetRange, todayInput, type DatePreset } from "@/lib/period"
 import { qk } from "@/lib/query"
 import type { DtColumn } from "@/lib/table"
-import { date as fmtDate, n, nc, pct } from "@/lib/format"
+import { date as fmtDate, dayMonth, n, nc, pct } from "@/lib/format"
 import { atLeast, useAuth } from "@/stores/auth"
 import type { Website } from "@/types"
 
@@ -172,6 +172,388 @@ function RecordDialog({
   )
 }
 
+const ALL = "all"
+
+/** Gia tri khac nhau cua mot cot chuoi, bo trong, xep A-Z — dung cho o loc. */
+function distinct(rows: Record<string, unknown>[], key: string): string[] {
+  const set = new Set<string>()
+  for (const r of rows) {
+    const v = r[key]
+    if (v != null && v !== "") set.add(String(v))
+  }
+  return [...set].sort((a, b) => a.localeCompare(b, "vi"))
+}
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+  allLabel,
+  className = "w-40",
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  options: { value: string; label: string }[]
+  allLabel: string
+  className?: string
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className={className} aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="max-h-72">
+        <SelectItem value={ALL}>{allLabel}</SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+function DateRangeInputs({
+  from,
+  to,
+  onFrom,
+  onTo,
+}: {
+  from: string
+  to: string
+  onFrom: (v: string) => void
+  onTo: (v: string) => void
+}) {
+  return (
+    <>
+      <Input
+        type="date"
+        className="w-40"
+        aria-label="Từ ngày"
+        value={from}
+        max={to || undefined}
+        onChange={(e) => onFrom(e.target.value)}
+      />
+      <Input
+        type="date"
+        className="w-40"
+        aria-label="Đến ngày"
+        value={to}
+        min={from || undefined}
+        onChange={(e) => onTo(e.target.value)}
+      />
+    </>
+  )
+}
+
+/** F-10-02 — tab ghi nhan tay: loc thoi gian (6 moc + tuy chon), fanpage, chu de, quoc gia, ngon ngu. */
+function RecordsTab({ columns }: { columns: DtColumn<Record<string, unknown>>[] }) {
+  const [preset, setPreset] = useState<DatePreset>("all")
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
+  const [fanpage, setFanpage] = useState(ALL)
+  const [topic, setTopic] = useState(ALL)
+  const [country, setCountry] = useState(ALL)
+  const [lang, setLang] = useState(ALL)
+
+  const range = preset === "custom" ? { from, to } : presetRange(preset)
+  const params = {
+    date_from: range.from || undefined,
+    date_to: range.to || undefined,
+    fanpage_id: fanpage === ALL ? undefined : Number(fanpage),
+    limit: 2000,
+  }
+  const records = useQuery({
+    queryKey: qk.trafficRecords(params),
+    queryFn: () => ds.trafficRecords(params),
+    placeholderData: keepPreviousData,
+  })
+  const pages = useQuery({ queryKey: qk.fanpages(), queryFn: () => ds.fanpages() })
+  const all = useMemo(() => records.data ?? [], [records.data])
+  const rows = useMemo(
+    () =>
+      all.filter(
+        (r) =>
+          (topic === ALL || r.topic === topic) &&
+          (country === ALL || r.country_code === country) &&
+          (lang === ALL || r.language_code === lang),
+      ),
+    [all, topic, country, lang],
+  )
+  const views = rows.reduce((a, r) => a + Number(r.views ?? 0), 0)
+  const asOpts = (xs: string[]) => xs.map((x) => ({ value: x, label: x }))
+
+  return (
+    <div className="space-y-4">
+      <StatGrid className="mb-0">
+        <StatCard label="Tổng views" value={nc(views)} />
+        <StatCard label="Số link / bài" value={n(rows.length)} />
+        <StatCard label="Views TB / link" value={rows.length ? nc(views / rows.length) : "—"} />
+      </StatGrid>
+      <DataTable
+        data={rows}
+        columns={columns}
+        loading={records.isLoading}
+        searchPlaceholder="Tìm domain, slug…"
+        pageSize={25}
+        toolbar={
+          <>
+            <FilterSelect
+              label="Khoảng thời gian"
+              value={preset}
+              onChange={(v) => setPreset(v as DatePreset)}
+              options={DATE_PRESETS.filter((p) => p.value !== "all").map((p) => ({
+                value: p.value,
+                label: p.label,
+              }))}
+              allLabel="Mọi thời gian"
+              className="w-36"
+            />
+            {preset === "custom" ? (
+              <DateRangeInputs from={from} to={to} onFrom={setFrom} onTo={setTo} />
+            ) : null}
+            <FilterSelect
+              label="Fanpage"
+              value={fanpage}
+              onChange={setFanpage}
+              options={(pages.data ?? []).map((p) => ({ value: String(p.id), label: p.name }))}
+              allLabel="Mọi fanpage"
+            />
+            <FilterSelect
+              label="Chủ đề"
+              value={topic}
+              onChange={setTopic}
+              options={asOpts(distinct(all, "topic"))}
+              allLabel="Mọi chủ đề"
+              className="w-36"
+            />
+            <FilterSelect
+              label="Quốc gia"
+              value={country}
+              onChange={setCountry}
+              options={asOpts(distinct(all, "country_code"))}
+              allLabel="Mọi quốc gia"
+              className="w-32"
+            />
+            <FilterSelect
+              label="Ngôn ngữ"
+              value={lang}
+              onChange={setLang}
+              options={asOpts(distinct(all, "language_code"))}
+              allLabel="Mọi ngôn ngữ"
+              className="w-32"
+            />
+          </>
+        }
+        emptyTitle={all.length ? "Không có bản ghi khớp bộ lọc" : "Chưa có bản ghi traffic tay nào"}
+        emptyDescription='Dùng khi site chưa gắn GA4, hoặc cần đo một link riêng. Bấm "Ghi nhận tay".'
+      />
+    </div>
+  )
+}
+
+type PivotDay = { ga4_sessions: number; page_views: number; fb_clicks: number }
+
+/** F-10-07/08 — pivot domain x ngay, loc so ngay / Tu-Den / nha quang cao / quoc gia. */
+function PivotTab() {
+  const [span, setSpan] = useState("14")
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
+  const [advertiser, setAdvertiser] = useState(ALL)
+  const [country, setCountry] = useState(ALL)
+  const websites = useQuery({ queryKey: qk.websites, queryFn: ds.websites })
+
+  const advertisers = useMemo(
+    () => distinct((websites.data ?? []) as unknown as Record<string, unknown>[], "advertiser"),
+    [websites.data],
+  )
+  const countries = useMemo(() => {
+    const m = new Map<number, string>()
+    for (const w of websites.data ?? []) {
+      if (w.country_id) m.set(w.country_id, w.country_name ?? `#${w.country_id}`)
+    }
+    return [...m].map(([id, name]) => ({ value: String(id), label: name }))
+  }, [websites.data])
+
+  const params = {
+    ...(span === "custom"
+      ? { date_from: from || undefined, date_to: to || undefined }
+      : { days: Number(span) }),
+    advertiser: advertiser === ALL ? undefined : advertiser,
+    country_id: country === ALL ? undefined : Number(country),
+  }
+  const pivot = useQuery({
+    queryKey: qk.trafficByWebsite(params),
+    queryFn: () => ds.trafficByWebsite(params),
+    placeholderData: keepPreviousData,
+  })
+  const data = useMemo(() => pivot.data ?? [], [pivot.data])
+
+  // Cot ngay lay tu du lieu that, moi nhat ben trai. Qua 31 ngay thi bang qua
+  // rong de doc — chi giu cot tong.
+  const dates = useMemo(() => {
+    const set = new Set<string>()
+    for (const r of data) for (const d of Object.keys((r.days ?? {}) as object)) set.add(d)
+    return [...set].sort().reverse()
+  }, [data])
+  const showDays = dates.length > 0 && dates.length <= 31
+
+  const columns = useMemo(
+    () =>
+      [
+        {
+          accessorKey: "domain",
+          header: "Domain",
+          meta: { label: "Domain" },
+          enableHiding: false,
+          cell: ({ row }) => <span className="font-medium">{String(row.original.domain)}</span>,
+        },
+        {
+          accessorKey: "total",
+          header: "Tổng GA4",
+          meta: { label: "Tổng GA4", align: "right" },
+          cell: ({ row }) => <span className="font-medium">{nc(Number(row.original.total))}</span>,
+        },
+        ...(showDays
+          ? dates.map(
+              (d): DtColumn<Record<string, unknown>> => ({
+                id: d,
+                accessorFn: (r) =>
+                  ((r.days ?? {}) as Record<string, PivotDay>)[d]?.ga4_sessions ?? 0,
+                header: dayMonth(d),
+                meta: { label: dayMonth(d), align: "right" },
+                cell: ({ row }) => {
+                  const v = ((row.original.days ?? {}) as Record<string, PivotDay>)[d]
+                  return v ? (
+                    n(v.ga4_sessions)
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )
+                },
+              }),
+            )
+          : []),
+      ] as DtColumn<Record<string, unknown>>[],
+    [dates, showDays],
+  )
+
+  return (
+    <DataTable
+      data={data}
+      columns={columns}
+      loading={pivot.isLoading}
+      searchPlaceholder="Tìm domain…"
+      pageSize={25}
+      toolbar={
+        <>
+          <Select value={span} onValueChange={setSpan}>
+            <SelectTrigger className="w-32" aria-label="Số ngày">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {["7", "14", "30", "90"].map((d) => (
+                <SelectItem key={d} value={d}>
+                  {d} ngày
+                </SelectItem>
+              ))}
+              <SelectItem value="custom">Từ / Đến</SelectItem>
+            </SelectContent>
+          </Select>
+          {span === "custom" ? (
+            <DateRangeInputs from={from} to={to} onFrom={setFrom} onTo={setTo} />
+          ) : null}
+          <FilterSelect
+            label="Nhà quảng cáo"
+            value={advertiser}
+            onChange={setAdvertiser}
+            options={advertisers.map((a) => ({ value: a, label: a }))}
+            allLabel="Mọi nhà QC"
+          />
+          <FilterSelect
+            label="Quốc gia"
+            value={country}
+            onChange={setCountry}
+            options={countries}
+            allLabel="Mọi quốc gia"
+            className="w-36"
+          />
+        </>
+      }
+      emptyTitle="Không có traffic GA4 trong khoảng này"
+      emptyDescription="Đổi khoảng ngày / bộ lọc, hoặc bấm Đồng bộ GA4."
+    />
+  )
+}
+
+/** F-10-13 — doanh thu theo quoc gia, bam mot dong domain de xem rieng site do. */
+function RevenueByCountry({ days }: { days: number }) {
+  const [site, setSite] = useState(ALL)
+  const sites = useQuery({ queryKey: qk.websites, queryFn: ds.websites })
+  const params = { days, website_id: site === ALL ? undefined : Number(site) }
+  const rows = useQuery({
+    queryKey: qk.revenueByCountry(params),
+    queryFn: () => ds.revenueByCountry(params),
+    placeholderData: keepPreviousData,
+  })
+  const data = rows.data ?? []
+  const total = data.reduce((a, r) => a + Number(r.revenue_usd ?? 0), 0)
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-2">
+        <div>
+          <CardTitle className="text-base">Theo quốc gia · {days} ngày</CardTitle>
+          <CardDescription>
+            Dòng nhập không ghi quốc gia được gộp vào "ALL".
+          </CardDescription>
+        </div>
+        <FilterSelect
+          label="Website"
+          value={site}
+          onChange={setSite}
+          options={(sites.data ?? []).map((w) => ({ value: String(w.id), label: w.domain }))}
+          allLabel="Mọi website"
+          className="w-48"
+        />
+      </CardHeader>
+      <CardContent>
+        {data.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            {rows.isLoading ? "Đang tải…" : "Chưa có doanh thu trong khoảng này."}
+          </p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-muted-foreground text-xs">
+              <tr className="border-b">
+                <th className="py-1.5 text-left font-medium">Quốc gia</th>
+                <th className="py-1.5 text-right font-medium">Doanh thu</th>
+                <th className="py-1.5 text-right font-medium">Tỉ trọng</th>
+                <th className="py-1.5 text-right font-medium">Impressions</th>
+                <th className="py-1.5 text-right font-medium">eCPM</th>
+              </tr>
+            </thead>
+            <tbody className="num">
+              {data.map((r) => (
+                <tr key={String(r.country_code)} className="border-b last:border-0">
+                  <td className="py-1.5 font-medium">{String(r.country_code)}</td>
+                  <td className="py-1.5 text-right">${Number(r.revenue_usd).toFixed(2)}</td>
+                  <td className="py-1.5 text-right">
+                    {total ? pct(Number(r.revenue_usd) / total, 1) : "—"}
+                  </td>
+                  <td className="py-1.5 text-right">{nc(Number(r.impressions))}</td>
+                  <td className="py-1.5 text-right">${Number(r.ecpm).toFixed(3)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function RevenueTab() {
   const [days, setDays] = useState(30)
   const rows = useQuery({ queryKey: qk.revenue({ days }), queryFn: () => ds.revenue({ days }) })
@@ -202,7 +584,7 @@ function RevenueTab() {
         }),
       ),
     success: "Đã lưu doanh thu.",
-    invalidate: [qk.revenue({ days }), qk.revenueSummary(days)],
+    invalidate: [qk.revenue({ days }), qk.revenueSummary(days), ["revenue", "by-country"]],
     onDone: () => setDraft({}),
   })
 
@@ -218,7 +600,7 @@ function RevenueTab() {
         },
       ]),
     success: "Đã thêm dòng doanh thu.",
-    invalidate: [qk.revenue({ days }), qk.revenueSummary(days)],
+    invalidate: [qk.revenue({ days }), qk.revenueSummary(days), ["revenue", "by-country"]],
   })
 
   const data = (rows.data ?? []) as Record<string, unknown>[]
@@ -321,6 +703,11 @@ function RevenueTab() {
               ),
             },
             {
+              accessorKey: "country_code",
+              header: "Quốc gia",
+              meta: { label: "Quốc gia" },
+            },
+            {
               accessorKey: "revenue_usd",
               header: "Doanh thu",
               meta: { label: "Doanh thu", align: "right" },
@@ -408,6 +795,8 @@ function RevenueTab() {
         emptyTitle="Chưa có dòng doanh thu nào"
         emptyDescription="Thêm dòng ở trên, hoặc đẩy số vào qua API."
       />
+
+      <RevenueByCountry days={days} />
     </div>
   )
 }
@@ -422,10 +811,6 @@ export default function TrafficPage() {
   const traffic = useQuery({ queryKey: qk.traffic(range), queryFn: () => ds.traffic(range) })
   const websites = useQuery({ queryKey: qk.websites, queryFn: ds.websites })
   const records = useQuery({ queryKey: qk.trafficRecords(), queryFn: () => ds.trafficRecords() })
-  const byWebsite = useQuery({
-    queryKey: qk.trafficByWebsite(range),
-    queryFn: () => ds.trafficByWebsite(range),
-  })
 
   const unattributed = useQuery({
     queryKey: qk.trafficUnattributed(range),
@@ -555,6 +940,22 @@ export default function TrafficPage() {
         header: "Fanpage",
         meta: { label: "Fanpage" },
         cell: ({ row }) => String(row.original.fanpage_name ?? "—"),
+      },
+      {
+        accessorKey: "topic",
+        header: "Chủ đề",
+        meta: { label: "Chủ đề" },
+        cell: ({ row }) => String(row.original.topic ?? "—"),
+      },
+      {
+        id: "geo",
+        accessorFn: (r) => `${r.country_code ?? ""}/${r.language_code ?? ""}`,
+        header: "Geo / Lang",
+        meta: { label: "Geo / Lang" },
+        cell: ({ row }) =>
+          row.original.country_code || row.original.language_code
+            ? `${row.original.country_code ?? "—"} / ${row.original.language_code ?? "—"}`
+            : "—",
       },
       {
         accessorKey: "views",
@@ -690,50 +1091,11 @@ export default function TrafficPage() {
         </TabsContent>
 
         <TabsContent value="pivot" className="mt-4">
-          <DataTable
-            data={(byWebsite.data ?? []) as Record<string, unknown>[]}
-            columns={
-              [
-                {
-                  accessorKey: "domain",
-                  header: "Domain",
-                  meta: { label: "Domain" },
-                  cell: ({ row }) => (
-                    <span className="font-medium">{String(row.original.domain)}</span>
-                  ),
-                },
-                {
-                  accessorKey: "total",
-                  header: `GA4 sessions ${range} ngày`,
-                  meta: { label: "GA4 sessions", align: "right" },
-                  cell: ({ row }) => nc(Number(row.original.total)),
-                },
-                {
-                  id: "days",
-                  header: "Số ngày có dữ liệu",
-                  meta: { label: "Số ngày có dữ liệu", align: "right" },
-                  enableSorting: false,
-                  cell: ({ row }) =>
-                    n(Object.keys((row.original.days ?? {}) as Record<string, unknown>).length),
-                },
-              ] as DtColumn<Record<string, unknown>>[]
-            }
-            loading={byWebsite.isLoading}
-            searchPlaceholder="Tìm domain…"
-            pageSize={25}
-          />
+          <PivotTab />
         </TabsContent>
 
         <TabsContent value="records" className="mt-4">
-          <DataTable
-            data={(records.data ?? []) as Record<string, unknown>[]}
-            columns={recordColumns}
-            loading={records.isLoading}
-            searchPlaceholder="Tìm domain, slug…"
-            pageSize={25}
-            emptyTitle="Chưa có bản ghi traffic tay nào"
-            emptyDescription='Dùng khi site chưa gắn GA4, hoặc cần đo một link riêng. Bấm "Ghi nhận tay".'
-          />
+          <RecordsTab columns={recordColumns} />
         </TabsContent>
 
         {canManage ? (

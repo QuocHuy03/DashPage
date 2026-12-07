@@ -44,24 +44,37 @@ async def series(db: Db, user: Me, days: int = Query(default=30, ge=1, le=365)) 
 
 
 @router.get("/by-website")
-async def by_website(db: Db, user: Me, days: int = 30) -> list[dict]:
-    """Bang pivot domain x ngay (F-10-07)."""
-    start = today_local() - timedelta(days=days - 1)
-    rows = (
-        await db.execute(
-            select(
-                Website.id,
-                Website.domain,
-                TrafficDaily.date,
-                TrafficDaily.ga4_sessions,
-                TrafficDaily.page_views,
-                TrafficDaily.fb_clicks,
-            )
-            .join(TrafficDaily, TrafficDaily.website_id == Website.id)
-            .where(TrafficDaily.date >= start)
-            .order_by(Website.domain, TrafficDaily.date)
+async def by_website(
+    db: Db,
+    user: Me,
+    days: int = Query(default=30, ge=1, le=366),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    advertiser: str | None = None,
+    country_id: int | None = None,
+) -> list[dict]:
+    """Bang pivot domain x ngay (F-10-07) + loc so ngay / Tu-Den / nha QC / quoc gia (F-10-08)."""
+    start = date_from or today_local() - timedelta(days=days - 1)
+    q = (
+        select(
+            Website.id,
+            Website.domain,
+            TrafficDaily.date,
+            TrafficDaily.ga4_sessions,
+            TrafficDaily.page_views,
+            TrafficDaily.fb_clicks,
         )
-    ).all()
+        .join(TrafficDaily, TrafficDaily.website_id == Website.id)
+        .where(TrafficDaily.date >= start)
+        .order_by(Website.domain, TrafficDaily.date)
+    )
+    if date_to:
+        q = q.where(TrafficDaily.date <= date_to)
+    if advertiser:
+        q = q.where(Website.advertiser == advertiser)
+    if country_id:
+        q = q.where(Website.country_id == country_id)
+    rows = (await db.execute(q)).all()
     pivot: dict[int, dict] = {}
     for wid, domain, d, ses, pv, fb in rows:
         entry = pivot.setdefault(
@@ -380,6 +393,39 @@ async def upsert_revenue(db: Db, user: RequireManager, rows: list[RevenueRowIn])
         summary=f"Cập nhật {len(rows)} dòng doanh thu",
     )
     return Ok(message=f"Đã lưu {len(rows)} dòng.")
+
+
+@router.get("/revenue/by-country")
+async def revenue_by_country(
+    db: Db, user: RequireManager, days: int = 30, website_id: int | None = None
+) -> list[dict]:
+    """F-10-13 — drill-down doanh thu theo quoc gia. eCPM tinh tren tong, khong trung binh ty le."""
+    start = today_local() - timedelta(days=days - 1)
+    q = (
+        select(
+            RevenueDaily.country_code,
+            func.coalesce(func.sum(RevenueDaily.revenue_usd), 0),
+            func.coalesce(func.sum(RevenueDaily.impressions), 0),
+            func.coalesce(func.sum(RevenueDaily.clicks), 0),
+        )
+        .where(RevenueDaily.date >= start)
+        .group_by(RevenueDaily.country_code)
+    )
+    if website_id:
+        q = q.where(RevenueDaily.website_id == website_id)
+    out = []
+    for code, rev, imp, clicks in (await db.execute(q)).all():
+        rev, imp = float(rev or 0), int(imp or 0)
+        out.append(
+            {
+                "country_code": code,
+                "revenue_usd": round(rev, 4),
+                "impressions": imp,
+                "clicks": int(clicks or 0),
+                "ecpm": round(rev / imp * 1000, 4) if imp else 0.0,
+            }
+        )
+    return sorted(out, key=lambda r: -r["revenue_usd"])
 
 
 @router.get("/revenue/summary")

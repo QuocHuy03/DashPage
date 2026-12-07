@@ -5,14 +5,14 @@ Chi tiết nghiệp vụ, schema, công thức → [PLAN.md](PLAN.md).
 Frontend đã dựng, stack & quy ước UI → [UI.md](UI.md).
 Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 
-> ## ✅ Đã build: 217/246 chức năng
+> ## ✅ Đã build: 239/246 chức năng (+13/13 mục module G)
 >
-> Backend 38 bảng · 158 endpoint · 57 test pass. Frontend 19/19 màn PASS smoke test
+> Backend 95 test pass. Frontend 19/19 màn PASS smoke test
 > trên dữ liệu thật từ backend — **không còn lớp mock trong mã nguồn**. Smoke test
 > xanh cả trên DB có dữ liệu lẫn DB vừa khởi tạo rỗng. 71/71 thao tác ghi gọi được thật.
 >
-> **29 mục còn lại** được đánh dấu ⏳ kèm lý do ngay tại dòng của nó —
-> phần lớn là thứ cần credential thật (Meta, GA4, Telegram, SMTP) hoặc engine render video.
+> **7 mục còn lại** được đánh dấu ⏳ kèm lý do ngay tại dòng của nó —
+> đều cần credential thật (Meta, SMTP) hoặc engine render video / scraper.
 >
 > **+13 mục module G** (11 chức năng bản gốc có mà mình thiếu + 2 lỗi) — xem
 > [GAP_PLAN.md](GAP_PLAN.md).
@@ -80,7 +80,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-02-03 | **Tính `bai_con_thieu` = Σ per-page `max(0, limit − today)`**, KHÔNG phải `max(0, Σlimit − Σtoday)` | SYS |
 | ☑ | F-02-04 | Khối hiệu suất views: 3 ngày / 10 ngày / tháng | E W |
 | ☑ | F-02-05 | Khối tiến độ KPI tháng + progress bar % + lương cơ bản nếu đạt | E W |
-| ☐ | F-02-06 | Bảng chi tiết từng fanpage: Chỉ tiêu/ngày · Hôm nay · Tuần này · Tháng — ⏳ *bảng từng fanpage mới có cột hôm nay, chưa có tuần/tháng* | E W |
+| ☑ | F-02-06 | Bảng chi tiết từng fanpage: Chỉ tiêu/ngày · Hôm nay · Tuần này · Tháng | E W |
 | ☑ | F-02-07 | State: chưa được phân page → "Bạn chưa được phân quyền quản lý Fanpage nào." | E W |
 | ☑ | F-02-08 | State: đạt chỉ tiêu → banner xanh "✅ Đã Đạt Chỉ Tiêu!" | E W |
 | ☑ | F-02-09 | State: chưa đăng ký KPI → CTA "Đăng Ký KPI Ngay →" | E W |
@@ -107,8 +107,8 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☐ | F-03-04 | Nút "Tạo tài khoản & Gửi Email kích hoạt" — ⏳ *chưa có SMTP nên không gửi email kích hoạt* | A |
 | ☑ | F-03-05 | Sửa nhân sự | A |
 | ☑ | F-03-06 | Vô hiệu hóa nhân sự (**soft-delete**, giữ audit trail) | A |
-| ☐ | F-03-07 | Modal hồ sơ chi tiết: 12 field (mã NV, chức vụ, SĐT, ngày sinh, ngày vào làm, quê quán, trường, ngành, Telegram, ghi chú…) — ⏳ *hồ sơ 12 field có trong API, chưa có modal xem riêng* | A M |
-| ☐ | F-03-08 | Field trống hiện "Chưa cập nhật" / "Chưa thiết lập" — ⏳ *chưa hiện "Chưa cập nhật" cho field trống* | A M |
+| ☑ | F-03-07 | Modal hồ sơ chi tiết: 12 field (mã NV, chức vụ, SĐT, ngày sinh, ngày vào làm, quê quán, trường, ngành, Telegram, ghi chú…) | A M |
+| ☑ | F-03-08 | Field trống hiện "Chưa cập nhật" / "Chưa thiết lập" | A M |
 | ☑ | F-03-09 | **Modal phân quyền fanpage**: checkbox từng page + input `bài/ngày` riêng từng page | A M L |
 | ☑ | F-03-10 | Gỡ quyền page khỏi 1 nhân sự | A M L |
 | ☑ | F-03-11 | Payload `{user_id, fanpages:[{fanpage_id, daily_post_limit}], role_on_page}` | SYS |
@@ -139,8 +139,8 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-04-05 | Chỉ tiêu bài viết công ty (số bài/ngày, default **25**) | A |
 | ☑ | F-04-06 | `GET /api/settings/company-daily-post-target` trả **cả** `target` **và** `user_today_posted` | SYS |
 | ☑ | F-04-07 | Cấu hình AI: provider (openai/gemini/deepseek/openrouter) | A |
-| ☐ | F-04-08 | Dropdown model theo provider, có nhãn "(Khuyên dùng)" — ⏳ *chưa có dropdown model theo provider (đang nhập tay)* | A |
-| ☐ | F-04-09 | Base URL tự fill theo provider — ⏳ *base URL chưa tự fill theo provider* | A |
+| ☑ | F-04-08 | Dropdown model theo provider, có nhãn "(Khuyên dùng)" | A |
+| ☑ | F-04-09 | Base URL tự fill theo provider | A |
 | ☑ | F-04-10 | API key AI (masked khi trả về) + Target Words | A |
 | ☑ | F-04-11 | Nút "Kiểm Tra Kết Nối AI" | A |
 | ☑ | F-04-12 | Telegram: Bot Token + 4 Chat ID (chung / admin / leader / traffic) | A |
@@ -148,7 +148,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-04-14 | 4 nút test Telegram: tin thử · báo cáo 8h leader · báo cáo thiếu bài · traffic 3 ngày | A |
 | ☑ | F-04-15 | Dán JSON Service Account GA4 | A |
 | ☑ | F-04-16 | CRUD GA4 Domain: Tên domain · GA4 ID · Nhà quảng cáo · Quốc gia | A |
-| ☐ | F-04-17 | Đổi trạng thái GA4 domain bằng cách click trực tiếp trên bảng — ⏳ *chưa đổi trạng thái GA4 domain bằng click trên bảng* | A |
+| ☑ | F-04-17 | Đổi trạng thái GA4 domain bằng cách click trực tiếp trên bảng | A |
 | ☑ | F-04-18 | Mã hóa secret khi lưu (Fernet) + mask khi trả API + không ghi log | SYS |
 
 ---
@@ -259,7 +259,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-06-06 | Liên kết fanpage ↔ website (multi-select) | A M |
 | ☑ | F-06-07 | Nút Ping test từng website ngay trên bảng | A M |
 | ☑ | F-06-08 | CRUD domain bọc (Vercel): domain bọc → website gốc | A M |
-| ☐ | F-06-09 | Search + filter domain bọc theo niche/country/lang — ⏳ *domain bọc mới có search, chưa có filter niche/country/lang* | A M |
+| ☑ | F-06-09 | Search + filter domain bọc theo niche/country/lang | A M |
 | ☑ | F-06-10 | Cron uptime check + ghi log | SYS |
 | ☑ | F-06-11 | Bảng log uptime: website · trạng thái · response time · error · thời gian | A M |
 | ☑ | F-06-12 | Bắn Telegram khi website DOWN | SYS |
@@ -273,9 +273,9 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☐ | ID | Chức năng | Ai dùng |
 |---|---|---|---|
 | ☑ | F-07-01 | Danh sách bài viết + search tiêu đề/nội dung | tất cả |
-| ☐ | F-07-02 | Filter thời gian: Tất cả · Hôm nay · Hôm qua · Tuần này · Tháng này · Tùy chọn (Từ/Đến) — ⏳ *API đã nhận filter thời gian, UI mới có tab trạng thái* | tất cả |
+| ☑ | F-07-02 | Filter thời gian: Tất cả · Hôm nay · Hôm qua · Tuần này · Tháng này · Tùy chọn (Từ/Đến) | tất cả |
 | ☑ | F-07-03 | **5 trạng thái**: draft · pending · approved · published · rejected (+ "Lý do: …") | SYS |
-| ☐ | F-07-04 | Content dài → Xem thêm / Thu gọn — ⏳ *chưa có Xem thêm / Thu gọn cho nội dung dài* | tất cả |
+| ☑ | F-07-04 | Content dài → Xem thêm / Thu gọn | tất cả |
 | ☑ | F-07-05 | Phân trang Đầu/Trước/1 2 3/Sau/Cuối + "Hiển thị X đến Y trên tổng N" | tất cả |
 | ☑ | F-07-06 | Nút theo status: Gửi Duyệt (draft) · Đăng ngay / Đăng Fanpage (approved) | E W |
 | ☑ | F-07-07 | Editor: tiêu đề web **+ tiêu đề fanpage riêng** | E W |
@@ -331,7 +331,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☐ | ID | Chức năng | Ai dùng |
 |---|---|---|---|
 | ☑ | F-10-01 | 3 stat card: Tổng views · Số link/bài · Views TB/link | tất cả |
-| ☐ | F-10-02 | Filter: khoảng thời gian (6 preset + tùy chọn) · fanpage · chủ đề · quốc gia & ngôn ngữ — ⏳ *chưa có bộ filter đầy đủ ở tab traffic* | tất cả |
+| ☑ | F-10-02 | Filter: khoảng thời gian (6 preset + tùy chọn) · fanpage · chủ đề · quốc gia & ngôn ngữ | tất cả |
 | ☑ | F-10-03 | Bảng 9 cột: Domain/Slug · Fanpage · Chủ đề · Geo/Lang · Views · Người đăng · Ghi chú · Thời gian · Sửa/Xóa | tất cả |
 | ☑ | F-10-04 | Ghi nhận traffic thủ công (modal "Ghi Nhận Traffic Ads Mới") | A M |
 | ☑ | F-10-05 | Nút "Đồng bộ GA4" thủ công | A M |
@@ -342,7 +342,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☐ | ID | Chức năng | Ai dùng |
 |---|---|---|---|
 | ☑ | F-10-07 | Bảng pivot domain × ngày → views | A M L |
-| ☐ | F-10-08 | Filter: số ngày · Từ/Đến · nhà quảng cáo · quốc gia — ⏳ *pivot chưa có filter nhà quảng cáo / quốc gia* | A M L |
+| ☑ | F-10-08 | Filter: số ngày · Từ/Đến · nhà quảng cáo · quốc gia | A M L |
 | ☑ | F-10-09 | Chặn quyền → "Không Có Quyền Truy Cập" | SYS |
 
 ### Tab 10.3 — Doanh thu
@@ -352,7 +352,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-10-10 | Bảng domain × ngày: Revenue + Impressions | A M |
 | ☑ | F-10-11 | **Sửa inline** → "Lưu Thay Đổi" | A M |
 | ☑ | F-10-12 | Tự tính `eCPM = revenue / impressions × 1000` | SYS |
-| ☐ | F-10-13 | Drill-down theo quốc gia — ⏳ *chưa drill-down doanh thu theo quốc gia* | A M |
+| ☑ | F-10-13 | Drill-down theo quốc gia | A M |
 | ☑ | F-10-14 | Dòng tổng: doanh thu · impressions · eCPM trung bình | A M |
 
 ### Sync
@@ -373,7 +373,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-11-04 | BXH phân quyền fanpage (ai cầm nhiều page nhất, hiệu quả ra sao) | A M L |
 | ☑ | F-11-05 | Bảng traffic nhân sự 12 tháng + badge "⭐ Đạt đỉnh" ở tháng cao nhất | tất cả |
 | ☑ | F-11-06 | Drill-down từ nhân sự → từng fanpage | A M L |
-| ☐ | F-11-07 | Toggle "Toàn bộ hệ thống" vs chỉ mình — ⏳ *chưa có toggle "Toàn bộ hệ thống" vs chỉ mình* | A |
+| ☑ | F-11-07 | Toggle "Toàn bộ hệ thống" vs chỉ mình | A |
 | ☑ | F-11-08 | Báo cáo team: 3 stat + members_count / total_views / total_clicks / total_reach | A M L |
 | ☑ | F-11-09 | **Bộ lọc nhanh đặc thù**: "3 ngày (cách 2 ngày)" · "10 ngày (cách 2 ngày)" · custom | A M L |
 | ☑ | F-11-10 | Báo cáo HR + export Excel | A M |
@@ -472,7 +472,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-X1-02 | Báo cáo thiếu bài | SYS |
 | ☑ | F-X1-03 | Báo cáo traffic 3 ngày | SYS |
 | ☑ | F-X1-04 | Cảnh báo website DOWN | SYS |
-| ☐ | F-X1-05 | Thông báo request mới cần duyệt — ⏳ *chưa bắn Telegram khi có request mới cần duyệt* | SYS |
+| ☑ | F-X1-05 | Thông báo request mới cần duyệt | SYS |
 | ☑ | F-X1-06 | Tôn trọng 4 toggle bật/tắt ở F-04-13 | SYS |
 
 ### X2 — Cron (10 job)

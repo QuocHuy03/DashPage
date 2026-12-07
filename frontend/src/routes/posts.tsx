@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import {
   CheckCircle2,
   Copy,
@@ -64,11 +64,82 @@ const FB_WRAP = "https://l.facebook.com/l.php?u="
 /** TinyMCE ~1MB: chi tai khi mo form soan bai. */
 const RichEditor = lazy(() => import("@/components/editor/rich-editor"))
 
+function htmlText(html: string): string {
+  return (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "").trim()
+}
+
 /** Dem tu tren chu that cua HTML, khong dem the. */
 function wordCount(html: string): number {
-  const text = new DOMParser().parseFromString(html, "text/html").body.textContent ?? ""
-  const t = text.trim()
+  const t = htmlText(html)
   return t ? t.split(/\s+/).length : 0
+}
+
+/* F-07-02 — loc thoi gian; "custom" dung o Tu/Den. */
+const RANGES = [
+  { value: "all", label: "Tất cả" },
+  { value: "today", label: "Hôm nay" },
+  { value: "yesterday", label: "Hôm qua" },
+  { value: "week", label: "Tuần này" },
+  { value: "month", label: "Tháng này" },
+  { value: "custom", label: "Tùy chọn" },
+]
+
+const PREVIEW_CHARS = 280
+
+/**
+ * F-07-04 — xem nhanh noi dung ngay trong bang. Danh sach khong kem than bai
+ * (bai dai, ca trang se nang), nen chi tai bai khi bam mo.
+ */
+function ContentPreview({ id }: { id: number }) {
+  const [open, setOpen] = useState(false)
+  const [full, setFull] = useState(false)
+  const detail = useQuery({
+    queryKey: qk.post(id),
+    queryFn: () => ds.post(id),
+    enabled: open,
+  })
+  const text = useMemo(() => htmlText(String(detail.data?.body ?? "")), [detail.data])
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
+        onClick={() => setOpen(true)}
+      >
+        Xem nội dung
+      </button>
+    )
+  }
+  if (detail.isLoading) return <p className="text-muted-foreground text-xs">Đang tải…</p>
+  const long = text.length > PREVIEW_CHARS
+  return (
+    <div className="mt-1 max-w-[26rem] text-xs leading-relaxed whitespace-pre-line">
+      {text ? (full || !long ? text : `${text.slice(0, PREVIEW_CHARS).trimEnd()}…`) : (
+        <span className="text-muted-foreground italic">Bài chưa có nội dung.</span>
+      )}{" "}
+      {long ? (
+        <button
+          type="button"
+          className="text-primary font-medium hover:underline"
+          onClick={() => setFull((v) => !v)}
+        >
+          {full ? "Thu gọn" : "Xem thêm"}
+        </button>
+      ) : null}
+      {!long || !full ? (
+        <button
+          type="button"
+          className="text-muted-foreground ml-2 hover:underline"
+          onClick={() => {
+            setOpen(false)
+            setFull(false)
+          }}
+        >
+          Ẩn
+        </button>
+      ) : null}
+    </div>
+  )
 }
 
 /**
@@ -516,7 +587,28 @@ export default function PostsPage() {
   const [editing, setEditing] = useState<Post | null>(null)
   const [manual, setManual] = useState<Post | null>(null)
 
-  const { data, isLoading } = useQuery({ queryKey: qk.posts(), queryFn: () => ds.posts() })
+  const range = params.get("range") ?? "all"
+  const from = params.get("from") ?? ""
+  const to = params.get("to") ?? ""
+  const query = useMemo(
+    () =>
+      range === "custom"
+        ? { date_from: from || undefined, date_to: to || undefined }
+        : { preset: range === "all" ? undefined : range },
+    [range, from, to],
+  )
+  const setParam = (key: string, value: string, empty = "") => {
+    const next = new URLSearchParams(params)
+    if (value === empty) next.delete(key)
+    else next.set(key, value)
+    setParams(next, { replace: true })
+  }
+
+  const { data, isLoading } = useQuery({
+    queryKey: qk.posts(query),
+    queryFn: () => ds.posts(query),
+    placeholderData: keepPreviousData,
+  })
 
   const transition = useAction({
     run: (args: { id: number; to: string; note?: string }) =>
@@ -594,6 +686,7 @@ export default function PostsPage() {
                 Lý do: {row.original.reject_reason}
               </p>
             ) : null}
+            <ContentPreview id={row.original.id} />
           </div>
         ),
       },
@@ -799,7 +892,45 @@ export default function PostsPage() {
         columns={columns}
         loading={isLoading}
         searchPlaceholder="Tìm tiêu đề bài viết…"
-        emptyTitle="Chưa có bài nào ở trạng thái này"
+        emptyTitle={
+          range === "all" ? "Chưa có bài nào ở trạng thái này" : "Không có bài nào trong khoảng này"
+        }
+        toolbar={
+          <>
+            <Select value={range} onValueChange={(v) => setParam("range", v, "all")}>
+              <SelectTrigger className="w-36" aria-label="Lọc theo thời gian">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {RANGES.map((r) => (
+                  <SelectItem key={r.value} value={r.value}>
+                    {r.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {range === "custom" ? (
+              <>
+                <Input
+                  type="date"
+                  className="w-40"
+                  aria-label="Từ ngày"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(e) => setParam("from", e.target.value)}
+                />
+                <Input
+                  type="date"
+                  className="w-40"
+                  aria-label="Đến ngày"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => setParam("to", e.target.value)}
+                />
+              </>
+            ) : null}
+          </>
+        }
       />
 
       <PostEditor

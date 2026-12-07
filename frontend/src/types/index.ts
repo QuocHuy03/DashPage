@@ -111,6 +111,10 @@ export interface Website {
   /** ten mien hien thi cho Ads, de trong duoc */
   ads_domain: string | null
   ga4_property_id: string | null
+  /** nha quang cao / mang ads (F-04-16) */
+  advertiser: string | null
+  country_id: number | null
+  country_name: string | null
   status: "live" | "building" | "down"
   pages_count: number
   posts_count: number

@@ -11,6 +11,7 @@ khong bao gio raise.
 
 from __future__ import annotations
 
+import html
 import logging
 
 import httpx
@@ -72,6 +73,29 @@ async def send(db: AsyncSession, kind: str, text: str) -> dict:
         # body cua Telegram khong chua token; token chi nam trong URL.
         return {"sent": False, "reason": body.get("description", "Telegram từ chối.")}
     return {"sent": True, "chat_id": chat_id}
+
+
+async def announce_request(title: str, who: str, detail: str = "") -> None:
+    """F-X1-05 — bao Telegram co yeu cau moi can duyet.
+
+    Chay qua BackgroundTasks, SAU khi response da tra ve: session cua request da
+    dong nen mo session rieng. Khong bao gio raise — Telegram chet khong duoc
+    lam hong viec gui don.
+    """
+    from app.db.session import SessionLocal
+
+    lines = [f"🔔 <b>{html.escape(title)}</b>", f"Người gửi: {html.escape(who)}"]
+    if detail:
+        lines.append(html.escape(detail))
+    lines.append("Vào DashPage để duyệt.")
+    text = "\n".join(lines)
+    try:
+        async with SessionLocal() as db:
+            result = await send(db, "request", text)
+        if not result.get("sent"):
+            log.info("Khong gui thong bao request: %s", result.get("reason"))
+    except Exception:  # noqa: BLE001 — thong bao khong duoc lam hong nghiep vu
+        log.exception("Gui thong bao request that bai")
 
 
 async def notify_user(

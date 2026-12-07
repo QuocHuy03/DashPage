@@ -296,7 +296,25 @@ khi kéo GA4 — làm chung đợt 1 cho đỡ một lần sửa `ga4.py`.)
 | `frontend/routes/traffic.tsx`, `kpi.tsx`, `spy-ideas.tsx` | Nút Sửa bản ghi traffic, Sửa đăng ký KPI, Xóa spy idea |
 | `tests/test_gap4.py` | 4 test — tổng 89 pass |
 
-Còn lại đợt 4b: 14 mục ⏳ ở trên.
+### Đã làm đợt 4b (2026-12-07)
+
+| ID | Việc |
+|---|---|
+| F-02-06 | Bảng từng fanpage ở dashboard nhân viên: Chỉ tiêu/ngày · Hôm nay · Tuần này · Tháng (`holdings.list_holdings` trả thêm `posted_week`, `posted_month`) |
+| F-03-07/08 | Modal "Hồ sơ" ở màn Nhân sự (bấm tên hoặc menu "Xem hồ sơ", A/M); field trống hiện "Chưa cập nhật" / "Chưa thiết lập". Form sửa có thêm 7 field cá nhân |
+| F-04-08/09 | Cấu hình AI: chọn provider → tự điền base URL + model khuyên dùng; dropdown model theo provider có nhãn "(Khuyên dùng)" (`ai_writer.PROVIDER_MODELS`) |
+| F-04-17 | Bấm badge trạng thái ở bảng Websites để đổi trạng thái ngay |
+| F-04-16 (bổ sung) | Website có thêm **Nhà quảng cáo** + **Quốc gia** — migration `d2f6a8c4e1b7` (cột `websites.advertiser`) |
+| F-06-09 | Domain bọc: chọn chủ đề / quốc gia / ngôn ngữ khi thêm; lọc theo 3 trục (API nhận `niche_id`, `country_id`, `language_id`) |
+| F-07-02 | Màn Bài viết: lọc Tất cả · Hôm nay · Hôm qua · Tuần này · Tháng này · Tùy chọn Từ/Đến (giữ trên URL). **Sửa lỗi**: lọc "Đến ngày" trước đây dừng ở 00:00 nên mất cả ngày cuối |
+| F-07-04 | "Xem nội dung" ngay trong bảng bài viết, nội dung dài có Xem thêm / Thu gọn (chỉ tải thân bài khi bấm) |
+| F-10-02 | Tab Ghi nhận tay: 6 mốc thời gian + tùy chọn, lọc fanpage / chủ đề / quốc gia / ngôn ngữ, 3 stat card; bảng đủ cột Chủ đề, Geo/Lang |
+| F-10-08 | Pivot domain × ngày có cột từng ngày (≤31 ngày), lọc số ngày / Từ-Đến / nhà quảng cáo / quốc gia |
+| F-10-13 | `GET /traffic/revenue/by-country` + bảng doanh thu theo quốc gia (tỉ trọng, eCPM tính trên tổng) |
+| F-11-07 | Admin có công tắc "Toàn bộ hệ thống" / "Chỉ của tôi" ở Báo cáo |
+| F-X1-05 | Gửi Telegram (loại `request`) khi có yêu cầu mới: đổi trạng thái page, đổi chỉ tiêu, đơn giải trình/nghỉ phép, đăng ký KPI. Chạy qua BackgroundTasks với session riêng, lỗi Telegram không làm hỏng việc gửi đơn |
+
+Test: `tests/test_gap4b.py` (6 test) — tổng 95 pass.
 
 ---
 

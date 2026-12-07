@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query"
 import { CalendarDays, Download, Star } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
+import { Switch } from "@/components/ui/switch"
 import {
   Select,
   SelectContent,
@@ -84,6 +86,19 @@ export default function ReportsPage() {
   const me = useAuth((s) => s.user)
   const canSeeTeam = atLeast(me, "leader")
   const canExport = atLeast(me, "manager")
+  /* F-11-07 — admin xem "Toan bo he thong" (mac dinh) hoac chi so lieu cua minh. */
+  const isAdmin = atLeast(me, "admin")
+  const [scopeAll, setScopeAll] = useState(true)
+  const onlyMine = isAdmin && !scopeAll
+  const mine = <T extends { user_id?: unknown }>(list: T[] | undefined): T[] =>
+    onlyMine ? (list ?? []).filter((r) => r.user_id === me?.id) : (list ?? [])
+  const quickValue = (data: Record<string, unknown> | undefined) => {
+    if (!onlyMine) return Number(data?.ga4_sessions ?? 0)
+    const own = ((data?.rows ?? []) as { user_id: number; ga4_sessions: number }[]).find(
+      (r) => r.user_id === me?.id,
+    )
+    return own?.ga4_sessions ?? 0
+  }
 
   const teams = useQuery({ queryKey: qk.teams, queryFn: ds.teams })
   const board = useQuery({
@@ -116,7 +131,12 @@ export default function ReportsPage() {
     enabled: canSeeTeam,
   })
 
-  const rows = board.data ?? []
+  const rows = mine(board.data)
+  const postsRows = mine(postsBoard.data as Record<string, unknown>[] | undefined)
+  const pagesRows = mine(pagesBoard.data as Record<string, unknown>[] | undefined)
+  const teamRows = onlyMine
+    ? (teamReport.data ?? []).filter((t) => t.team_id === me?.team_id)
+    : (teamReport.data ?? [])
   const months = useMemo(() => recentMonths(12), [])
 
   const boardColumns: DtColumn<LeaderboardRow>[] = [
@@ -270,7 +290,7 @@ export default function ReportsPage() {
     },
   ]
 
-  const teamChart = (teamReport.data ?? []).map((t) => ({
+  const teamChart = teamRows.map((t) => ({
     name: t.team_name,
     value: t.ga4_sessions,
   }))
@@ -309,6 +329,14 @@ export default function ReportsPage() {
                 ))}
               </SelectContent>
             </Select>
+            {isAdmin ? (
+              <div className="flex items-center gap-2">
+                <Switch id="scope-all" checked={scopeAll} onCheckedChange={setScopeAll} />
+                <Label htmlFor="scope-all" className="text-sm font-normal whitespace-nowrap">
+                  {scopeAll ? "Toàn bộ hệ thống" : "Chỉ của tôi"}
+                </Label>
+              </div>
+            ) : null}
             {canExport ? (
               <Button variant="outline" asChild>
                 <a href={`${API_BASE}/reports/hr.csv?period=${period}`}>
@@ -335,12 +363,12 @@ export default function ReportsPage() {
           <>
             <StatCard
               label="3 ngày (cách 2 ngày)"
-              value={nc(Number(quick3.data?.ga4_sessions ?? 0))}
+              value={nc(quickValue(quick3.data))}
               hint="bỏ 2 ngày cuối vì GA4 trễ 48h"
             />
             <StatCard
               label="10 ngày (cách 2 ngày)"
-              value={nc(Number(quick10.data?.ga4_sessions ?? 0))}
+              value={nc(quickValue(quick10.data))}
               hint="bỏ 2 ngày cuối vì GA4 trễ 48h"
             />
           </>
@@ -374,7 +402,7 @@ export default function ReportsPage() {
 
         <TabsContent value="posts" className="mt-4">
           <DataTable
-            data={postsBoard.data ?? []}
+            data={postsRows}
             columns={
               [
                 {
@@ -419,7 +447,7 @@ export default function ReportsPage() {
 
         <TabsContent value="pages" className="mt-4">
           <DataTable
-            data={pagesBoard.data ?? []}
+            data={pagesRows}
             columns={pagesColumns}
             loading={pagesBoard.isLoading}
             searchPlaceholder="Tìm nhân sự…"
@@ -447,7 +475,7 @@ export default function ReportsPage() {
             </Card>
           </div>
           <DataTable
-            data={teamReport.data ?? []}
+            data={teamRows}
             columns={teamColumns}
             loading={teamReport.isLoading}
             searchPlaceholder="Tìm team…"

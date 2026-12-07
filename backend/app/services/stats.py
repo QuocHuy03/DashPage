@@ -366,6 +366,7 @@ async def list_posts(
 
 async def list_websites(db: AsyncSession, *, team_id: int | None = None) -> list[dict]:
     from app.services.traffic import get_website_sessions
+    country_item = aliased(CatalogItem)
 
     fanpages_count = (
         select(func.count(Fanpage.id))
@@ -390,6 +391,9 @@ async def list_websites(db: AsyncSession, *, team_id: int | None = None) -> list
             Website.wrap_domain,
             Website.ads_domain,
             Website.ga4_property_id,
+            Website.advertiser,
+            Website.country_id,
+            country_item.name.label("country_name"),
             Website.status,
             Website.static_pages_count,
             Website.last_ping_at,
@@ -399,6 +403,7 @@ async def list_websites(db: AsyncSession, *, team_id: int | None = None) -> list
             posts_count.label("posts_count"),
         )
         .select_from(Website)
+        .outerjoin(country_item, country_item.id == Website.country_id)
         .where(Website.is_deleted.is_(False))
         .order_by(Website.domain)
     )
@@ -413,6 +418,9 @@ async def list_websites(db: AsyncSession, *, team_id: int | None = None) -> list
             "wrap_domain": r.wrap_domain,
             "ads_domain": r.ads_domain,
             "ga4_property_id": r.ga4_property_id,
+            "advertiser": r.advertiser,
+            "country_id": r.country_id,
+            "country_name": r.country_name,
             "status": r.status,
             # So fanpage dang tro ve site — con so cho biet site nao dang duoc nuoi.
             "pages_count": int(r.fanpages_count or 0),

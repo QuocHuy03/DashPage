@@ -147,35 +147,51 @@ function MyDashboard() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Chi tiết từng fanpage</CardTitle>
-          <CardDescription>Chỉ tiêu bài/ngày riêng của từng page.</CardDescription>
+          <CardDescription>Chỉ tiêu bài/ngày riêng của từng page · số bài đã đăng hôm nay, tuần này, tháng này.</CardDescription>
         </CardHeader>
-        <CardContent className="px-0 pb-0">
-          <ul className="divide-y border-t">
-            {d.pages.map((p) => (
-              <li key={p.fanpage_id} className="flex items-center gap-3 px-6 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{p.fanpage_name}</p>
-                  <p className="text-muted-foreground truncate text-xs">{p.page_id}</p>
-                </div>
-                <span className="num text-sm">
-                  {n(p.posted_today)}
-                  <span className="text-muted-foreground">/{n(p.daily_post_limit)}</span>
-                </span>
-                {p.missing_today > 0 ? (
-                  <Badge variant="outline" className="border-warning/40 bg-warning/15 num">
-                    thiếu {p.missing_today}
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className="border-good/35 text-good-fg bg-good/10 dark:text-good"
-                  >
-                    đủ
-                  </Badge>
-                )}
-              </li>
-            ))}
-          </ul>
+        <CardContent className="overflow-x-auto px-0 pb-0">
+          <table className="w-full text-sm">
+            <thead className="text-muted-foreground border-t text-xs">
+              <tr>
+                <th className="px-6 py-2 text-left font-medium">Fanpage</th>
+                <th className="px-3 py-2 text-right font-medium">Chỉ tiêu/ngày</th>
+                <th className="px-3 py-2 text-right font-medium">Hôm nay</th>
+                <th className="px-3 py-2 text-right font-medium">Tuần này</th>
+                <th className="px-3 py-2 text-right font-medium">Tháng</th>
+                <th className="px-6 py-2 text-right font-medium">
+                  <span className="sr-only">Tình trạng hôm nay</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y border-t">
+              {d.pages.map((p) => (
+                <tr key={p.fanpage_id}>
+                  <td className="max-w-0 px-6 py-2.5">
+                    <p className="truncate font-medium">{p.fanpage_name}</p>
+                    <p className="text-muted-foreground truncate text-xs">{p.page_id}</p>
+                  </td>
+                  <td className="num px-3 py-2.5 text-right">{n(p.daily_post_limit)}</td>
+                  <td className="num px-3 py-2.5 text-right">{n(p.posted_today)}</td>
+                  <td className="num px-3 py-2.5 text-right">{n(p.posted_week)}</td>
+                  <td className="num px-3 py-2.5 text-right">{n(p.posted_month)}</td>
+                  <td className="px-6 py-2.5 text-right">
+                    {p.missing_today > 0 ? (
+                      <Badge variant="outline" className="border-warning/40 bg-warning/15 num">
+                        thiếu {p.missing_today}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="border-good/35 text-good-fg bg-good/10 dark:text-good"
+                      >
+                        đủ
+                      </Badge>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </CardContent>
       </Card>
     </div>

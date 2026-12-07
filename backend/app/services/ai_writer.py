@@ -32,6 +32,20 @@ PROVIDERS: dict[str, tuple[str, str]] = {
     "gemini": ("https://generativelanguage.googleapis.com/v1beta", "gemini-2.0-flash"),
 }
 
+# F-04-08 — danh sach model cho dropdown; model khuyen dung (PROVIDERS) dung dau.
+PROVIDER_MODELS: dict[str, list[str]] = {
+    "openai": ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"],
+    "deepseek": ["deepseek-chat", "deepseek-reasoner"],
+    "openrouter": [
+        "openai/gpt-4o-mini",
+        "openai/gpt-4o",
+        "anthropic/claude-sonnet-4",
+        "google/gemini-2.0-flash-001",
+        "deepseek/deepseek-chat",
+    ],
+    "gemini": ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-pro"],
+}
+
 SYSTEM_PROMPT = (
     "Bạn là biên tập viên nội dung tiếng Việt. Viết bài chuẩn SEO, giọng tự nhiên, "
     "không nhồi từ khóa, không bịa số liệu. Trả về đúng định dạng:\n"
@@ -202,7 +216,11 @@ def public_config(provider: str, model: str, base_url: str, has_key: bool, words
         "api_key_set": has_key,
         "target_words": words,
         "providers": {
-            name: {"base_url": url, "recommended_model": model_}
+            name: {
+                "base_url": url,
+                "recommended_model": model_,
+                "models": PROVIDER_MODELS.get(name, [model_]),
+            }
             for name, (url, model_) in PROVIDERS.items()
         },
     }

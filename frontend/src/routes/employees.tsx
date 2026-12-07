@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   ArrowRight,
@@ -42,6 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PageHeader } from "@/components/common/page-header"
 import { DataTable } from "@/components/common/data-table"
@@ -50,12 +51,108 @@ import { ROLE_LABEL } from "@/lib/labels"
 import { ds } from "@/lib/data-source"
 import { qk } from "@/lib/query"
 import type { DtColumn } from "@/lib/table"
-import { date, initials, n, nc } from "@/lib/format"
+import { date, dateTime, initials, money, n, nc } from "@/lib/format"
 import { atLeast, useAuth } from "@/stores/auth"
 import type { Employee, Role, Team } from "@/types"
 
 const ROLES: Role[] = ["admin", "manager", "leader", "employee", "writer"]
 const POSITIONS = ["Leader", "Phó Lead", "Phó Leader", "Nhân viên", "Writer"]
+
+/* F-03-07 — thong tin ca nhan sua duoc trong form, hien trong modal ho so. */
+const PROFILE_FIELDS = [
+  { key: "phone", label: "Số điện thoại" },
+  { key: "birth_date", label: "Ngày sinh" },
+  { key: "hometown", label: "Quê quán" },
+  { key: "telegram", label: "Telegram" },
+  { key: "school", label: "Trường" },
+  { key: "major", label: "Ngành" },
+  { key: "note", label: "Ghi chú" },
+] as const
+type ProfileKey = (typeof PROFILE_FIELDS)[number]["key"]
+const EMPTY_PROFILE = Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, ""])) as Record<
+  ProfileKey,
+  string
+>
+
+/** F-03-08 — field trong hien chu xam thay vi o rong. */
+function Empty({ text = "Chưa cập nhật" }: { text?: string }) {
+  return <span className="text-muted-foreground italic">{text}</span>
+}
+
+function ProfileDialog({ employee, onClose }: { employee: Employee | null; onClose: () => void }) {
+  const detail = useQuery({
+    queryKey: qk.employee(employee?.id ?? 0),
+    queryFn: () => ds.employee(employee!.id),
+    enabled: Boolean(employee),
+  })
+  const d = (detail.data ?? {}) as Record<string, unknown>
+  const str = (k: string) => {
+    const v = d[k]
+    return v == null || v === "" ? <Empty /> : String(v)
+  }
+  const num = (k: string, fmt: (v: number) => string = n) => {
+    const v = d[k]
+    return v == null || v === 0 ? <Empty text="Chưa thiết lập" /> : fmt(Number(v))
+  }
+  const rows: [string, ReactNode][] = [
+    ["Mã nhân viên", str("employee_code")],
+    ["Email", str("email")],
+    ["Quyền", employee ? ROLE_LABEL[employee.role] : null],
+    ["Chức danh", str("position")],
+    ["Team", str("team_name")],
+    ["Số điện thoại", str("phone")],
+    ["Ngày sinh", d.birth_date ? date(String(d.birth_date)) : <Empty />],
+    ["Ngày vào làm", d.joined_at ? date(String(d.joined_at)) : <Empty />],
+    ["Quê quán", str("hometown")],
+    ["Trường", str("school")],
+    ["Ngành", str("major")],
+    ["Telegram", str("telegram")],
+    ["Lương hợp đồng", num("contract_base_salary", money)],
+    ["Phụ cấp chức danh", num("position_allowance", money)],
+    ["Hệ số VNĐ/session", d.traffic_coefficient == null ? <Empty text="Dùng hệ số chung" /> : n(Number(d.traffic_coefficient))],
+    ["Chỉ tiêu traffic/tháng", num("monthly_traffic_target")],
+    ["Phép năm", d.annual_leave_quota == null ? <Empty text="Theo cấu hình chung" /> : n(Number(d.annual_leave_quota))],
+    ["Quota giải trình/tháng", d.explanation_quota == null ? <Empty text="Theo cấu hình chung" /> : n(Number(d.explanation_quota))],
+    ["Đăng nhập gần nhất", d.last_login_at ? dateTime(String(d.last_login_at)) : <Empty text="Chưa đăng nhập" />],
+  ]
+  return (
+    <Dialog open={Boolean(employee)} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Hồ sơ — {employee?.full_name}</DialogTitle>
+          <DialogDescription>
+            {employee?.is_active ? "Đang làm" : "Đã nghỉ"}
+          </DialogDescription>
+        </DialogHeader>
+        {detail.isLoading ? (
+          <p className="text-muted-foreground text-sm">Đang tải…</p>
+        ) : detail.isError ? (
+          <p className="text-destructive text-sm">Không tải được hồ sơ.</p>
+        ) : (
+          <>
+            <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-sm">
+              {rows.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="min-w-0 break-words">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="grid gap-1 text-sm">
+              <p className="text-muted-foreground">Ghi chú</p>
+              <p className="whitespace-pre-wrap">{str("note")}</p>
+            </div>
+          </>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Đóng
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 function EmployeeFormDialog({
   employee,
@@ -84,6 +181,8 @@ function EmployeeFormDialog({
   const [salary, setSalary] = useState("")
   const [coef, setCoef] = useState("")
   const [target, setTarget] = useState("")
+  const [profile, setProfile] = useState<Record<ProfileKey, string>>(EMPTY_PROFILE)
+  const setField = (k: ProfileKey, v: string) => setProfile((p) => ({ ...p, [k]: v }))
 
   const teams = useQuery({ queryKey: qk.teams, queryFn: ds.teams })
 
@@ -93,6 +192,11 @@ function EmployeeFormDialog({
     setSalary(String(d.contract_base_salary ?? 0))
     setCoef(d.traffic_coefficient ? String(d.traffic_coefficient) : "")
     setTarget(String(d.monthly_traffic_target ?? 0))
+    setProfile(
+      Object.fromEntries(
+        PROFILE_FIELDS.map((f) => [f.key, d[f.key] == null ? "" : String(d[f.key])]),
+      ) as Record<ProfileKey, string>,
+    )
   }
 
   const save = useAction({
@@ -107,6 +211,7 @@ function EmployeeFormDialog({
         contract_base_salary: Number(salary) || 0,
         traffic_coefficient: coef ? Number(coef) : null,
         monthly_traffic_target: Number(target) || 0,
+        ...Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, profile[f.key].trim() || null])),
       }
       if (editing) {
         if (password) body.new_password = password
@@ -250,6 +355,29 @@ function EmployeeFormDialog({
               />
             </div>
           </div>
+          <div className="grid grid-cols-2 gap-3">
+            {PROFILE_FIELDS.map((f) => (
+              <div key={f.key} className={f.key === "note" ? "col-span-2 grid gap-2" : "grid gap-2"}>
+                <Label htmlFor={`ep-${f.key}`}>{f.label}</Label>
+                {f.key === "note" ? (
+                  <Textarea
+                    id={`ep-${f.key}`}
+                    rows={2}
+                    value={profile[f.key]}
+                    onChange={(e) => setField(f.key, e.target.value)}
+                  />
+                ) : (
+                  <Input
+                    id={`ep-${f.key}`}
+                    type={f.key === "birth_date" ? "date" : "text"}
+                    value={profile[f.key]}
+                    onChange={(e) => setField(f.key, e.target.value)}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+
           <p className="text-muted-foreground text-xs">
             Bảng lương CHỈ ĐỌC lương hợp đồng, không bao giờ ghi đè. Chạy lại bảng lương không làm
             mất con số bạn set ở đây.
@@ -581,6 +709,8 @@ export default function EmployeesPage() {
   const me = useAuth((s) => s.user)
   const isAdmin = atLeast(me, "admin")
   const canAssign = atLeast(me, "leader")
+  const canView = atLeast(me, "manager")
+  const [viewing, setViewing] = useState<Employee | null>(null)
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Employee | null>(null)
@@ -627,7 +757,17 @@ export default function EmployeesPage() {
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
-              <p className="truncate font-medium">{row.original.full_name}</p>
+              {canView ? (
+                <button
+                  type="button"
+                  className="block max-w-full truncate text-left font-medium hover:underline"
+                  onClick={() => setViewing(row.original)}
+                >
+                  {row.original.full_name}
+                </button>
+              ) : (
+                <p className="truncate font-medium">{row.original.full_name}</p>
+              )}
               <p className="text-muted-foreground truncate text-xs">
                 {row.original.employee_code ? `${row.original.employee_code} · ` : ""}
                 {row.original.email}
@@ -742,6 +882,11 @@ export default function EmployeesPage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
+              {canView ? (
+                <DropdownMenuItem onClick={() => setViewing(row.original)}>
+                  Xem hồ sơ
+                </DropdownMenuItem>
+              ) : null}
               {canAssign ? (
                 <DropdownMenuItem onClick={() => setAssigning(row.original)}>
                   <UserCog className="size-4" /> Phân quyền fanpage
@@ -779,7 +924,7 @@ export default function EmployeesPage() {
         ),
       },
     ],
-    [canAssign, deactivate, isAdmin, toggleReview],
+    [canAssign, canView, deactivate, isAdmin, toggleReview],
   )
 
   const teamColumns: DtColumn<Team>[] = useMemo(
@@ -918,6 +1063,7 @@ export default function EmployeesPage() {
         }}
       />
       <AssignPagesDialog employee={assigning} onClose={() => setAssigning(null)} />
+      <ProfileDialog employee={viewing} onClose={() => setViewing(null)} />
     </>
   )
 }

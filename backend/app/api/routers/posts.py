@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import BackgroundTasks, HTTPException, Query, Request, status
 from sqlalchemy import select
@@ -46,9 +46,16 @@ def slugify(text: str) -> str:
 def date_range(preset: str | None, date_from: str | None, date_to: str | None):
     """F-07-02 — filter thoi gian. Moc ngay tinh theo gio cong ty."""
     if date_from or date_to:
-        f = datetime.fromisoformat(date_from) if date_from else None
-        t = datetime.fromisoformat(date_to) if date_to else None
-        return f, t
+        # Chi co ngay (YYYY-MM-DD) thi lay tron ngay theo gio cong ty — "Den 07/12"
+        # phai gom ca bai trong ngay 07/12, khong dung o 00:00.
+        def bound(v: str | None, end: bool):
+            if not v:
+                return None
+            if len(v) == 10:
+                return local_day_bounds(date.fromisoformat(v))[1 if end else 0]
+            return datetime.fromisoformat(v)
+
+        return bound(date_from, False), bound(date_to, True)
     if not preset or preset == "all":
         return None, None
     today = today_local()
