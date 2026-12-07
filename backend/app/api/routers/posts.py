@@ -30,6 +30,7 @@ from app.schemas import (
 )
 from app.services import audit, publishing, stats, workflow
 from app.services.rbac import at_least
+from app.services.slug import refresh_post_slug
 
 router = CommitRouter(prefix="/posts", tags=["posts"])
 
@@ -200,7 +201,9 @@ async def create_post(db: Db, user: Me, request: Request, payload: PostCreate) -
     post = Post(
         title=payload.title,
         fanpage_title=payload.fanpage_title,
-        slug=payload.slug or slugify(payload.title),
+        # Tam thoi; refresh_post_slug ben duoi sinh slug that (F-G-01). payload.slug
+        # bi bo qua: slug tu dat thi traffic khong quy duoc ve tac gia.
+        slug=slugify(payload.title),
         status="draft",
         body=body,
         excerpt=payload.excerpt,
@@ -218,6 +221,7 @@ async def create_post(db: Db, user: Me, request: Request, payload: PostCreate) -
         scheduled_at=payload.scheduled_at,
         word_count=len(body.split()),
     )
+    await refresh_post_slug(db, post)
     db.add(post)
     await db.flush()
     db.add(
@@ -247,12 +251,14 @@ async def update_post(db: Db, user: Me, post_id: int, payload: PostUpdate) -> Po
             status.HTTP_409_CONFLICT, detail="Bài đã đăng, không sửa nội dung nữa."
         )
     changes = payload.model_dump(exclude_unset=True)
+    # Slug do he thong sinh (F-G-01), khong nhan tu client.
+    changes.pop("slug", None)
     for k, v in changes.items():
         setattr(post, k, v)
     if "body" in changes:
         post.word_count = len((post.body or "").split())
-    if "title" in changes and changes["title"]:
-        post.slug = post.slug or slugify(changes["title"])
+    if changes.keys() & {"title", "fanpage_id", "author_id"}:
+        await refresh_post_slug(db, post)
     # Sua bai bi tu choi -> ve nhap de gui duyet lai (F-07-20).
     if post.status == "rejected":
         await workflow.transition_post(db, post=post, to="draft", actor=user, note="Sửa lại sau khi bị từ chối")

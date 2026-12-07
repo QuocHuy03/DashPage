@@ -611,9 +611,30 @@ class TrafficIngestRow(BaseModel):
     bounce_rate: float = 0
 
 
+class TrafficIngestPageRow(BaseModel):
+    """Traffic theo duong dan — de quy ve tac gia bai (F-G-01)."""
+
+    website_id: int
+    date: date
+    page_path: str = Field(min_length=1, max_length=2000)
+    host: str = ""
+    ga4_sessions: int = 0
+    ga4_users: int = 0
+    page_views: int = 0
+
+
 class TrafficIngestIn(BaseModel):
-    rows: list[TrafficIngestRow] = Field(min_length=1)
+    # Tong website theo ngay (nhu cu). Tool cu chi gui rows van chay.
+    rows: list[TrafficIngestRow] = []
+    # Theo duong dan. Khong gui thi traffic khong quy duoc ve ai.
+    pages: list[TrafficIngestPageRow] = []
     source: str = "ga4"
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if not self.rows and not self.pages:
+            raise ValueError("Cần ít nhất một dòng trong rows hoặc pages.")
+        return self
 
 
 class TrafficRecordOut(ApiModel):

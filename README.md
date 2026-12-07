@@ -45,6 +45,7 @@ số ở backend. **Con số nào hiện trên màn cũng là con số trong DB.
 |---|---|
 | [docs/PLAN.md](docs/PLAN.md) | Nghiệp vụ, công thức, phân tích hệ thống gốc |
 | [docs/FEATURES.md](docs/FEATURES.md) | 246 chức năng đánh số — **217 đã xong**, 29 còn lại ghi rõ lý do |
+| [docs/GAP_PLAN.md](docs/GAP_PLAN.md) | Plan bù 13 mục còn thiếu so với bản gốc (module G) |
 | [docs/UI.md](docs/UI.md) | Quyết định stack frontend, luật màu, bẫy đã dính |
 | [docs/BACKEND.md](docs/BACKEND.md) | Kiến trúc backend, schema, tình trạng hiện tại |
 | [backend/README.md](backend/README.md) | Cách chạy backend + các luật đã viết cứng trong code |

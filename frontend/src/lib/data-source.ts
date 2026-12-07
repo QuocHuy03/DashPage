@@ -7,6 +7,7 @@ import type {
   QueueItem,
   Team,
   TrafficPoint,
+  TrafficUnattributed,
   User,
   Website,
 } from "@/types"
@@ -567,6 +568,8 @@ export const ds = {
     write(() => api.post("/traffic/records", body)),
   deleteTrafficRecord: (id: number) => write(() => api.delete(`/traffic/records/${id}`)),
   syncGa4: () => write(() => api.post<Record<string, unknown>>("/traffic/sync-ga4")),
+  trafficUnattributed: (days = 30) =>
+    get<TrafficUnattributed>(`/traffic/unattributed?days=${days}`),
   revenue: (params: Record<string, unknown> = {}) =>
     get<Record<string, unknown>[]>(`/traffic/revenue${qs(params)}`),
   revenueSummary: (days = 30) =>

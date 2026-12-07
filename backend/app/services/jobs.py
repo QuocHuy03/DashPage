@@ -64,6 +64,7 @@ async def sync_ga4(db: AsyncSession, days: int | None = None) -> dict:
     )
     start, end = ga4.resync_window(days)
     rows_written = 0
+    page_rows = 0
     failed = []
     for site in sites:
         res = await ga4.run_report(site.ga4_property_id, start=start, end=end, raw_json=creds)
@@ -73,8 +74,22 @@ async def sync_ga4(db: AsyncSession, days: int | None = None) -> dict:
         rows_written += await traffic_svc.upsert_traffic_daily(
             db, [{**r, "website_id": site.id} for r in (res.rows or [])]
         )
+        # F-G-01: theo duong dan de quy ve tac gia. Tong website o tren van la so goc.
+        pages = await ga4.run_page_report(
+            site.ga4_property_id, start=start, end=end, raw_json=creds
+        )
+        if not pages.ok:
+            failed.append({"domain": site.domain, "message": f"Theo bài: {pages.message}"})
+            continue
+        page_rows += await traffic_svc.upsert_traffic_page_daily(db, site.id, pages.rows or [])
     await traffic_svc.recompute_user_traffic(db, start, end + timedelta(days=1))
-    return {"sites": len(sites), "rows": rows_written, "failed": failed}
+    return {
+        "sites": len(sites),
+        "rows": rows_written,
+        "page_rows": page_rows,
+        "failed": failed,
+        "window": {"from": start, "to": end},
+    }
 
 
 # ------------------------------------------------------------------ X2-02

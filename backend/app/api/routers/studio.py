@@ -60,6 +60,7 @@ async def create_job(
     trong danh sach bai thay vi khong thay gi.
     """
     from app.api.routers.posts import slugify
+    from app.services.slug import refresh_post_slug
 
     provider = await config_store.get(db, "ai_provider", "openai")
     model = await config_store.get(db, "ai_model")
@@ -81,6 +82,7 @@ async def create_job(
         scheduled_at=payload.scheduled_at,
         ai_generated=True,
     )
+    await refresh_post_slug(db, placeholder)
     db.add(placeholder)
     await db.flush()
 

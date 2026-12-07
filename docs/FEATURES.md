@@ -14,6 +14,9 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 > **29 mục còn lại** được đánh dấu ⏳ kèm lý do ngay tại dòng của nó —
 > phần lớn là thứ cần credential thật (Meta, GA4, Telegram, SMTP) hoặc engine render video.
 >
+> **+13 mục module G** (11 chức năng bản gốc có mà mình thiếu + 2 lỗi) — xem
+> [GAP_PLAN.md](GAP_PLAN.md).
+>
 > Cách chạy → [`../backend/README.md`](../backend/README.md) · tình trạng chi tiết → [BACKEND.md](BACKEND.md)
 
 ## Cách đọc
@@ -503,6 +506,29 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-X4-02 | Component bảng dùng chung: phân trang · sort · search · empty state có hướng dẫn | tất cả |
 | ☑ | F-X4-03 | Toast thống nhất 4 mức: success / error / warning / info | tất cả |
 | ☑ | F-X4-04 | Badge system: role · status · reason (màu nhất quán toàn hệ thống) | tất cả |
+
+---
+
+# MODULE G — Đối chiếu bản gốc (12/2026)
+
+> Tìm ra khi so ~120 lời gọi API trong bundle JS của bản gốc với backend. Kế hoạch
+> triển khai: [GAP_PLAN.md](GAP_PLAN.md).
+
+| ☐ | ID | Chức năng | Ai dùng |
+|---|---|---|---|
+| ☑ | F-G-01 | **Slug mang mã nhận diện** `{tiêu-đề}-{ts}-{base36(fb_page_id)}-{username}` + kéo GA4 theo `pagePath` → quy traffic **theo từng bài**, thay cho chia đều theo số page | SYS |
+| ☐ | F-G-02 | `POST /api/upload` — upload ảnh, chèn nhiều ảnh vào bài | E W |
+| ☐ | F-G-03 | Editor WYSIWYG (TinyMCE self-host), dán ảnh tự upload | E W |
+| ☐ | F-G-04 | Màn Lịch sử đăng nhập: search + phân trang, ghi cả đăng nhập thất bại | A |
+| ☐ | F-G-05 | Gợi ý first comment gần đây, lọc theo ngôn ngữ | E W |
+| ☐ | F-G-06 | Tính lương cho **1 nhân sự** + xóa dòng lương (kỳ còn draft) | A |
+| ☐ | F-G-07 | Giờ công chuẩn **theo từng tháng** | A |
+| ☐ | F-G-08 | Sửa / xóa bản ghi chấm công | A |
+| ☐ | F-G-09 | Sửa bản ghi traffic thủ công | A M |
+| ☐ | F-G-10 | Nhân sự tự sửa đăng ký KPI khi còn chờ duyệt | E W |
+| ☐ | F-G-11 | Xóa spy idea | E W A M |
+| ☑ | F-G-12 | 🐞 Recompute traffic tháng cũ dùng holdings **hiện tại** → traffic người đã bị gỡ page chuyển sang người mới | SYS |
+| ☐ | F-G-13 | 🐞 AI sinh markdown nhưng đẩy thẳng lên WordPress → phải chuyển sang HTML | SYS |
 
 ---
 

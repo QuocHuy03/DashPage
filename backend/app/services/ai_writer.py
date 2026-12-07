@@ -181,6 +181,10 @@ async def run_job(db: AsyncSession, job_id: int) -> AiJob:
             post.body = res.body
             post.word_count = len(res.body.split())
             post.ai_generated = True
+            # Tieu de that da co -> slug theo tieu de that (F-G-01).
+            from app.services.slug import refresh_post_slug
+
+            await refresh_post_slug(db, post)
     await db.commit()
     return job
 

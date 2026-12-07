@@ -13,7 +13,15 @@ from sqlalchemy import func, select
 from app.api.deps import Db, Me, RequireLeader, RequireManager, visible_ids
 from app.api.route import CommitRouter
 from app.core.clock import now_utc, parse_period, period_of, today_local
-from app.models import Fanpage, RevenueDaily, TrafficDaily, TrafficRecord, User, Website
+from app.models import (
+    Fanpage,
+    RevenueDaily,
+    TrafficDaily,
+    TrafficPageDaily,
+    TrafficRecord,
+    User,
+    Website,
+)
 from app.schemas import (
     Ok,
     RevenueRowIn,
@@ -23,7 +31,7 @@ from app.schemas import (
     TrafficRecordIn,
     TrafficRecordOut,
 )
-from app.services import audit, config_store, ga4, traffic as traffic_svc
+from app.services import audit, traffic as traffic_svc
 
 router = CommitRouter(prefix="/traffic", tags=["traffic"])
 
@@ -79,17 +87,74 @@ async def of_user(db: Db, user: Me, user_id: int, months: int = 12) -> list[dict
 
 @router.post("/ingest", response_model=Ok)
 async def ingest(db: Db, user: RequireManager, payload: TrafficIngestIn) -> Ok:
-    """Cho tool ngoai day traffic vao (X-API-Key dung duoc). Idempotent."""
+    """Cho tool ngoai day traffic vao (X-API-Key dung duoc). Idempotent.
+
+    rows  = tong website theo ngay. pages = theo duong dan (F-G-01) — chi pages
+    moi quy duoc ve tac gia; chi gui rows thi traffic vao bao cao cong ty.
+    """
     rows = [r.model_dump() for r in payload.rows]
     n = await traffic_svc.upsert_traffic_daily(db, rows, source=payload.source)
+    by_site: dict[int, list[dict]] = {}
+    for p in payload.pages:
+        by_site.setdefault(p.website_id, []).append(p.model_dump())
+    n_pages = 0
+    for wid, items in by_site.items():
+        n_pages += await traffic_svc.upsert_traffic_page_daily(db, wid, items)
     # Quy lai traffic ve tung nguoi cho khoang bi anh huong.
-    dates = [r["date"] for r in rows]
+    dates = [r["date"] for r in rows] + [p.date for p in payload.pages]
     await traffic_svc.recompute_user_traffic(db, min(dates), max(dates) + timedelta(days=1))
     await audit.log(
         db, actor=user, action="traffic.ingest", entity="traffic",
-        summary=f"Nhận {n} dòng traffic từ {payload.source}",
+        summary=f"Nhận {n} dòng + {n_pages} đường dẫn traffic từ {payload.source}",
     )
-    return Ok(message=f"Đã ghi {n} dòng.")
+    return Ok(message=f"Đã ghi {n} dòng, {n_pages} đường dẫn.")
+
+
+@router.get("/unattributed")
+async def unattributed(
+    db: Db, user: RequireManager, days: int = Query(default=30, ge=1, le=365), limit: int = 50
+) -> dict:
+    """F-G-01 — traffic khong quy duoc ve ai (khong vao luong). Top duong dan + ty le."""
+    start = today_local() - timedelta(days=days - 1)
+    base = TrafficPageDaily.date >= start
+    totals: dict[str, int] = {
+        m: int(s or 0)
+        for m, s in (
+            await db.execute(
+                select(TrafficPageDaily.match, func.sum(TrafficPageDaily.ga4_sessions))
+                .where(base)
+                .group_by(TrafficPageDaily.match)
+            )
+        ).all()
+    }
+    top = (
+        await db.execute(
+            select(
+                Website.domain,
+                TrafficPageDaily.host,
+                TrafficPageDaily.page_path,
+                func.sum(TrafficPageDaily.ga4_sessions).label("ses"),
+            )
+            .join(Website, Website.id == TrafficPageDaily.website_id)
+            .where(base, TrafficPageDaily.match == "none")
+            .group_by(Website.domain, TrafficPageDaily.host, TrafficPageDaily.page_path)
+            .order_by(func.sum(TrafficPageDaily.ga4_sessions).desc())
+            .limit(max(1, min(limit, 200)))
+        )
+    ).all()
+    total = sum(totals.values())
+    none = totals.get("none", 0)
+    return {
+        "days": days,
+        "total_sessions": total,
+        "attributed_sessions": total - none,
+        "unattributed_sessions": none,
+        "by_match": totals,
+        "top": [
+            {"domain": d, "host": h, "page_path": p, "ga4_sessions": int(s or 0)}
+            for d, h, p, s in top
+        ],
+    }
 
 
 @router.post("/sync-ga4")
@@ -98,45 +163,30 @@ async def sync_ga4(db: Db, user: RequireManager, days: int | None = None) -> dic
 
     Luon ghi lai N ngay gan nhat vi GA4 tre du lieu ~48h. Chay lai khong nhan doi so.
     """
-    creds = await config_store.get(db, "ga4_service_account_json")
-    sites = list(
-        (
-            await db.execute(
-                select(Website).where(
-                    Website.ga4_property_id.is_not(None), Website.is_deleted.is_(False)
-                )
-            )
-        ).scalars()
-    )
-    if not sites:
+    from app.services import jobs
+
+    has_site = (
+        await db.execute(
+            select(Website.id)
+            .where(Website.ga4_property_id.is_not(None), Website.is_deleted.is_(False))
+            .limit(1)
+        )
+    ).first()
+    if not has_site:
         return {"ok": False, "message": "Chưa website nào gắn GA4 Property ID."}
 
-    start, end = ga4.resync_window(days)
-    synced = 0
-    failed: list[dict] = []
-    for site in sites:
-        res = await ga4.run_report(
-            site.ga4_property_id, start=start, end=end, raw_json=creds
-        )
-        if not res.ok:
-            failed.append({"domain": site.domain, "message": res.message})
-            continue
-        rows = [{**r, "website_id": site.id} for r in (res.rows or [])]
-        synced += await traffic_svc.upsert_traffic_daily(db, rows, source="ga4")
-
-    await traffic_svc.recompute_user_traffic(db, start, end + timedelta(days=1))
+    # Cung mot ham voi cron (F-X2-01) — hai cho tu viet la hai cach tinh.
+    res = await jobs.sync_ga4(db, days)
+    window = res["window"]
     await audit.log(
         db, actor=user, action="traffic.sync_ga4", entity="traffic",
-        summary=f"Sync GA4 {start}..{end}: {synced} dòng, {len(failed)} site lỗi",
-        payload={"failed": failed},
+        summary=(
+            f"Sync GA4 {window['from']}..{window['to']}: {res['rows']} dòng, "
+            f"{res['page_rows']} đường dẫn, {len(res['failed'])} lỗi"
+        ),
+        payload={"failed": res["failed"]},
     )
-    return {
-        "ok": not failed or synced > 0,
-        "window": {"from": start, "to": end},
-        "rows": synced,
-        "sites": len(sites),
-        "failed": failed,
-    }
+    return {"ok": not res["failed"] or res["rows"] > 0, **res}
 
 
 @router.post("/recompute", response_model=Ok)

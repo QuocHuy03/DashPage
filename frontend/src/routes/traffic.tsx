@@ -396,13 +396,25 @@ export default function TrafficPage() {
     queryFn: () => ds.trafficByWebsite(range),
   })
 
+  const unattributed = useQuery({
+    queryKey: qk.trafficUnattributed(range),
+    queryFn: () => ds.trafficUnattributed(range),
+    enabled: canManage,
+  })
+
   const sync = useAction({
     run: ds.syncGa4,
     success: (r) =>
       r.ok
-        ? `Đồng bộ ${r.rows ?? 0} dòng từ ${r.sites ?? 0} site.`
+        ? `Đồng bộ ${r.rows ?? 0} dòng, ${r.page_rows ?? 0} đường dẫn từ ${r.sites ?? 0} site.`
         : String(r.message ?? "Không đồng bộ được."),
-    invalidate: [qk.traffic(range), qk.websites, qk.kpi(), qk.queues],
+    invalidate: [
+      qk.traffic(range),
+      qk.websites,
+      qk.kpi(),
+      qk.queues,
+      qk.trafficUnattributed(range),
+    ],
   })
   const removeRecord = useAction({
     run: (id: number) => ds.deleteTrafficRecord(id),
@@ -612,6 +624,20 @@ export default function TrafficPage() {
           <TabsTrigger value="pivot">Pivot theo ngày</TabsTrigger>
           <TabsTrigger value="records">Ghi nhận tay ({(records.data ?? []).length})</TabsTrigger>
           {canManage ? <TabsTrigger value="revenue">Doanh thu</TabsTrigger> : null}
+          {canManage ? (
+            <TabsTrigger value="unattributed">
+              Không quy được
+              {unattributed.data?.unattributed_sessions ? (
+                <Badge variant="outline" className="border-warning/40 text-warning ml-1.5">
+                  {pct(
+                    unattributed.data.unattributed_sessions /
+                      Math.max(1, unattributed.data.total_sessions),
+                    0,
+                  )}
+                </Badge>
+              ) : null}
+            </TabsTrigger>
+          ) : null}
         </TabsList>
 
         <TabsContent value="sites" className="mt-4">
@@ -674,6 +700,65 @@ export default function TrafficPage() {
         {canManage ? (
           <TabsContent value="revenue" className="mt-4">
             <RevenueTab />
+          </TabsContent>
+        ) : null}
+
+        {canManage ? (
+          <TabsContent value="unattributed" className="mt-4 space-y-4">
+            <Alert>
+              <Info className="size-4" />
+              <AlertTitle>
+                {nc(unattributed.data?.unattributed_sessions ?? 0)} /{" "}
+                {nc(unattributed.data?.total_sessions ?? 0)} sessions {range} ngày không thuộc
+                về ai
+              </AlertTitle>
+              <AlertDescription>
+                Traffic được tính cho tác giả bài, dựa vào đuôi slug (
+                <code className="font-mono text-xs">…-mã page-username</code>). Đường dẫn
+                không khớp bài nào và không đọc được đuôi slug (trang chủ, chuyên mục, bài đăng
+                ngoài hệ thống) thì không vào lương ai.
+              </AlertDescription>
+            </Alert>
+            <DataTable
+              data={(unattributed.data?.top ?? []) as Record<string, unknown>[]}
+              columns={
+                [
+                  {
+                    accessorKey: "page_path",
+                    header: "Đường dẫn",
+                    meta: { label: "Đường dẫn" },
+                    enableHiding: false,
+                    cell: ({ row }) => (
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-xs">
+                          {String(row.original.page_path)}
+                        </p>
+                        <p className="text-muted-foreground truncate text-xs">
+                          {String(row.original.host || row.original.domain)}
+                        </p>
+                      </div>
+                    ),
+                  },
+                  {
+                    accessorKey: "domain",
+                    header: "Website",
+                    meta: { label: "Website" },
+                    cell: ({ row }) => String(row.original.domain),
+                  },
+                  {
+                    accessorKey: "ga4_sessions",
+                    header: "GA4 sessions",
+                    meta: { label: "GA4 sessions", align: "right" },
+                    cell: ({ row }) => nc(Number(row.original.ga4_sessions)),
+                  },
+                ] as DtColumn<Record<string, unknown>>[]
+              }
+              loading={unattributed.isLoading}
+              searchPlaceholder="Tìm đường dẫn…"
+              pageSize={25}
+              emptyTitle="Mọi traffic đều đã quy được về tác giả"
+              emptyDescription="Hoặc chưa đồng bộ GA4 theo đường dẫn — bấm “Đồng bộ GA4”."
+            />
           </TabsContent>
         ) : null}
       </Tabs>

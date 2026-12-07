@@ -57,6 +57,7 @@ from app.models.metrics import (
     KpiRegistration,
     MonthlyStat,
     TrafficDaily,
+    TrafficPageDaily,
     TrafficRecord,
     UserTrafficDaily,
 )
@@ -108,6 +109,7 @@ __all__ = [
     "Team",
     "TokenSource",
     "TrafficDaily",
+    "TrafficPageDaily",
     "TrafficRecord",
     "UptimeLog",
     "User",

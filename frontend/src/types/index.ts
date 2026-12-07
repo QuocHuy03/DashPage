@@ -162,6 +162,17 @@ export interface TrafficPoint {
   page_views: number
 }
 
+/** F-G-01 — traffic GA4 theo duong dan khong quy duoc ve tac gia nao (khong vao luong). */
+export interface TrafficUnattributed {
+  days: number
+  total_sessions: number
+  attributed_sessions: number
+  unattributed_sessions: number
+  /** post = khop bai · slug_parse = doc tu duoi slug · none = khong quy duoc */
+  by_match: Record<string, number>
+  top: { domain: string; host: string; page_path: string; ga4_sessions: number }[]
+}
+
 export interface KpiRow {
   employee_id: number
   employee_name: string

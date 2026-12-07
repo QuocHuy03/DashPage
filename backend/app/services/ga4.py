@@ -180,6 +180,98 @@ async def run_report(
     return Ga4Result(True, rows=rows)
 
 
+PAGE_LIMIT = 100_000
+PAGE_MAX_REQUESTS = 20
+
+
+def _parse_date(raw: str) -> date | None:
+    try:
+        return date(int(raw[0:4]), int(raw[4:6]), int(raw[6:8]))
+    except (ValueError, IndexError, TypeError):
+        return None
+
+
+async def run_page_report(
+    property_id: str,
+    *,
+    start: date,
+    end: date,
+    raw_json: str | None = None,
+) -> Ga4Result:
+    """F-G-01 — traffic theo (ngay, host, pagePath) de quy ve tung bai.
+
+    Phan trang bang offset: site nhieu bai x 3 ngay resync de vuot 100k dong.
+    Dong '(other)' cua GA4 (vuot nguong cardinality) van ghi lai, attribution
+    de no o match='none' — cho admin thay co bao nhieu traffic bi gop.
+    """
+    token = await access_token(raw_json)
+    if not token:
+        return Ga4Result(False, message="Chưa cấu hình Service Account GA4 (Cấu hình → GA4).")
+
+    rows: list[dict] = []
+    offset = 0
+    async with httpx.AsyncClient(timeout=60) as client:
+        for _ in range(PAGE_MAX_REQUESTS):
+            payload = {
+                "dateRanges": [{"startDate": start.isoformat(), "endDate": end.isoformat()}],
+                "dimensions": [{"name": "date"}, {"name": "hostName"}, {"name": "pagePath"}],
+                "metrics": [
+                    {"name": "sessions"},
+                    {"name": "totalUsers"},
+                    {"name": "screenPageViews"},
+                ],
+                "limit": PAGE_LIMIT,
+                "offset": offset,
+            }
+            try:
+                res = await client.post(
+                    f"{DATA_API}/properties/{property_id}:runReport",
+                    json=payload,
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                body = res.json()
+            except (httpx.HTTPError, ValueError) as exc:
+                return Ga4Result(False, message=f"Không gọi được GA4: {exc}")
+            if not res.is_success:
+                msg = (body.get("error") or {}).get("message", f"HTTP {res.status_code}")
+                return Ga4Result(False, message=f"GA4 báo lỗi: {msg}")
+
+            batch = body.get("rows", []) or []
+            for r in batch:
+                dims = [d.get("value") for d in r.get("dimensionValues", [])]
+                mets = [m.get("value") for m in r.get("metricValues", [])]
+                if len(dims) < 3:
+                    continue
+                d = _parse_date(dims[0])
+                if d is None:
+                    continue
+
+                def num(i: int) -> int:
+                    try:
+                        return int(float(mets[i]))
+                    except (IndexError, TypeError, ValueError):
+                        return 0
+
+                rows.append(
+                    {
+                        "date": d,
+                        "host": (dims[1] or "").lower()[:255],
+                        "page_path": (dims[2] or "/")[:500],
+                        "ga4_sessions": num(0),
+                        "ga4_users": num(1),
+                        "page_views": num(2),
+                    }
+                )
+            offset += len(batch)
+            if not batch or offset >= int(body.get("rowCount") or 0):
+                break
+        else:
+            log.warning(
+                "GA4 %s: cat o %s dong sau %s lan goi", property_id, offset, PAGE_MAX_REQUESTS
+            )
+    return Ga4Result(True, rows=rows)
+
+
 def resync_window(days: int | None = None) -> tuple[date, date]:
     """Khoang ngay phai dong bo lai moi lan chay. Xem luat 1 o dau file."""
     n = max(1, days or settings.ga4_resync_days)

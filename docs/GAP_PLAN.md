@@ -1,0 +1,224 @@
+# DashPage — PLAN BÙ KHOẢNG TRỐNG SO VỚI BẢN GỐC
+
+Ngày lập: 2026-12-07. Danh mục chức năng: [FEATURES.md](FEATURES.md), module **G**.
+
+## 0. Nguồn và phạm vi
+
+Bản gốc (`cms.lowimedia.us`, API `apicms.lowimedia.us`) là Next.js. Bundle JS tải ở
+trang đăng nhập chứa luôn code giao diện của app, nên trích được **~120 lời gọi API
+kèm method**. Đem so theo *chức năng* (không theo path — API của mình đặt tên khác)
+với 158 route của backend thì ra 11 chức năng thiếu (F-G-01..11) và 2 lỗi phát sinh
+khi đọc code (F-G-12, F-G-13).
+
+Không có trong phạm vi: các mục ⏳ cần credential thật (Meta, SMTP, engine video) —
+giữ nguyên lý do ở FEATURES.md.
+
+Kế hoạch có 4 đợt. **Đợt 1 phải làm trước** vì quyết định số tiền lương.
+
+| Đợt | Nội dung | Mục |
+|---|---|---|
+| 1 | Quy traffic chính xác theo bài | F-G-01, F-G-12 |
+| 2 | Soạn bài: upload + editor WYSIWYG + HTML | F-G-02, F-G-03, F-G-13, F-G-05 |
+| 3 | Lương & chấm công | F-G-06, F-G-07, F-G-08 |
+| 4 | Lặt vặt + các mục ⏳ "code được ngay" | F-G-04, F-G-09..11 + 14 mục ⏳ |
+
+---
+
+## Đợt 1 — Quy traffic theo bài (F-G-01, F-G-12)
+
+### Vấn đề
+
+[traffic.py `recompute_user_traffic`](../backend/app/services/traffic.py) lấy traffic
+**cả website** rồi chia đều cho số fanpage đang trỏ về website đó, mỗi page tính cho
+người **đang** cầm page. Hệ quả:
+
+1. Người viết bài viral chỉ nhận `1/N` traffic của bài mình; người không đăng gì vẫn
+   nhận phần chia.
+2. Tính lại tháng cũ (resync GA4, nút recompute) dùng holdings **hiện tại** — traffic
+   tháng trước của người đã bị gỡ page bị chuyển sang người mới (F-G-12). Trái luật
+   "Snapshot traffic tại thời điểm gỡ page" (F-05-28).
+
+Bản gốc giải quyết bằng **slug mang mã nhận diện**: hàm sinh slug ở editor tạo
+
+```
+{tieu-de-khong-dau}-{unix_ts 10 số}-{base36(bytes của fb_page_id)}-{username}
+```
+
+cắt tổng ≤ 100 ký tự (cắt phần tiêu đề, giữ phần đuôi), giữ lại timestamp cũ khi sửa
+bài. Từ `pagePath` của GA4 là biết bài, page và người đăng.
+
+### Thiết kế
+
+**Slug** — `backend/app/services/slug.py` (mới):
+
+- `build_post_slug(title, fb_page_id, username, existing_slug=None) -> str` — chép
+  đúng thuật toán bản gốc (để URL cũ trên WordPress vẫn parse được nếu có dữ liệu
+  chuyển sang). Base36 phải encode **bytes UTF-8 của chuỗi** `fb_page_id` như bản gốc,
+  không phải số nguyên.
+- `parse_post_slug(slug) -> (ts, page_code, username) | None`.
+- `posts.py`: thay `slugify(title)` ở tạo/sửa bài bằng `build_post_slug`. Slug **khóa
+  lại** sau khi đã đăng WordPress (đổi slug = đổi URL = mất traffic).
+- Thêm `posts.slug` unique index (partial, `is_deleted = false`).
+
+**GA4 theo đường dẫn** — `ga4.py`:
+
+- Thêm `run_page_report(property_id, start, end)` với dimensions
+  `date, hostName, pagePath`, metrics `sessions, totalUsers, screenPageViews`;
+  phân trang bằng `offset` khi `rowCount > limit`.
+- Giữ nguyên `run_report` theo ngày → `traffic_daily` vẫn là **tổng website**. Lý do:
+  báo cáo theo pagePath của GA4 bị gộp `(other)` khi vượt ngưỡng cardinality, cộng lại
+  sẽ thấp hơn tổng thật. Tổng website và phần quy được là hai con số khác nhau.
+
+**Bảng mới `traffic_page_daily`** (migration Alembic mới):
+
+| cột | ghi chú |
+|---|---|
+| `website_id`, `date`, `page_path` | khóa chính → upsert idempotent như luật 2 |
+| `host` | để phân biệt domain bọc |
+| `ga4_sessions`, `ga4_users`, `page_views` | |
+| `post_id`, `fanpage_id`, `user_id` | kết quả quy, NULL nếu không quy được |
+| `match` | `post` / `slug_parse` / `none` |
+
+**Thứ tự quy** (`services/attribution.py`, mới):
+
+1. `page_path` → slug → khớp `posts.slug` → lấy `post.fanpage_id`, `post.author_id`.
+2. Không khớp bài (bài tạo ngoài hệ thống) → `parse_post_slug` → fanpage theo
+   `fb_page_id`, user theo `username`.
+3. Không quy được → `match='none'`, **không tính cho ai** (vào báo cáo công ty) —
+   cùng luật với website không có fanpage hiện nay.
+
+**`recompute_user_traffic`** viết lại: `SUM(traffic_page_daily)` group by
+`user_id, date` với `user_id IS NOT NULL`. Bỏ cách chia đều theo page. Vì traffic gắn
+theo **tác giả bài** nên tự hết bug F-G-12 (không còn phụ thuộc holdings hiện tại).
+
+> ✅ **Đã chốt 2026-12-07: tính cho TÁC GIẢ BÀI** (như bản gốc). Page đổi người cầm thì
+> bài cũ vẫn tính cho người viết.
+
+**Màn Traffic** — thêm khối "Không quy được": top `page_path` có `match='none'`,
+để admin biết bao nhiêu traffic đang rơi ra ngoài lương.
+
+### Test (`tests/test_attribution.py`)
+
+- Slug: khớp từng ký tự với output hàm JS gốc cho 5 bộ dữ liệu mẫu (tiếng Việt có dấu,
+  tiêu đề dài > 100, sửa bài giữ timestamp, username viết hoa, fb_page_id 15–17 số).
+- Quy traffic: 2 bài cùng website khác tác giả → mỗi người đúng số của bài mình.
+- Idempotent: sync cùng khoảng 2 lần → tổng không đổi.
+- F-G-12: gỡ page giữa tháng rồi recompute tháng → người cũ giữ nguyên số.
+- Tổng `user_traffic_daily` ≤ tổng `traffic_daily` cho mọi ngày.
+
+### Chuyển đổi
+
+Bài cũ đã đăng giữ slug cũ (không đổi URL). Kéo lại GA4 theo pagePath bằng endpoint
+có sẵn `POST /api/traffic/sync-ga4?days=90` (không cần script riêng); các bài cũ
+khớp được ở bước 1 vì `posts.slug` đã có sẵn.
+
+**Lưu ý vận hành:** sau khi deploy, traffic theo người chỉ có từ những ngày đã kéo theo
+pagePath. Chạy backfill 90 ngày **trước** khi tính lương tháng đang chạy. Tool ngoài
+đẩy qua `/traffic/ingest` phải gửi thêm mảng `pages` (theo đường dẫn); chỉ gửi `rows`
+thì traffic vào báo cáo công ty, không vào lương ai.
+
+### Đã làm (2026-12-07)
+
+| File | Việc |
+|---|---|
+| `services/slug.py` | Sinh / đọc slug theo thuật toán bản gốc; `refresh_post_slug` khóa slug khi đã lên WP |
+| `services/attribution.py` | Quy đường dẫn → bài / fanpage / tác giả |
+| `services/traffic.py` | `upsert_traffic_page_daily`; `recompute_user_traffic` viết lại theo tác giả |
+| `services/ga4.py` | `run_page_report` (date × hostName × pagePath, phân trang) |
+| `services/jobs.py` | `sync_ga4` kéo thêm theo đường dẫn; route `/traffic/sync-ga4` gọi chung hàm này |
+| `routers/traffic.py` | `/ingest` nhận thêm `pages`; `GET /traffic/unattributed` |
+| `routers/posts.py`, `studio.py`, `ai_writer.py` | Sinh slug mới khi tạo / đổi tiêu đề / fanpage / tác giả; bỏ qua `slug` client gửi |
+| migration `7a1f3c9d2b10` | Bảng `traffic_page_daily` |
+| `frontend/routes/traffic.tsx` | Tab "Không quy được" + % trên tab |
+| `tests/test_attribution.py` | 11 test: slug, quy theo tác giả, idempotent, F-G-12, bỏ slug client |
+
+Chưa làm trong đợt này: unique index `posts.slug` (bỏ — timestamp trong slug đã làm
+trùng gần như không thể, còn index unique sẽ làm migration hỏng nếu DB cũ có slug trùng);
+cột "posts_count" theo người vẫn là 0 như trước.
+
+**Xong khi**: số traffic của mỗi nhân sự trên Dashboard / BXH / KPI / Bảng lương bằng
+tổng traffic các bài của họ trên GA4 (đối chiếu tay 3 người, 1 tháng).
+
+---
+
+## Đợt 2 — Soạn bài (F-G-02, F-G-03, F-G-13, F-G-05)
+
+### F-G-02 — Upload file
+
+- `POST /api/upload?filename=...` — body là file thô (giống bản gốc, để TinyMCE
+  `images_upload_handler` gọi thẳng). Trả `{url}`.
+- Lưu đĩa `MEDIA_DIR/{yyyy}/{mm}/{uuid}{ext}`; `MEDIA_URL` mặc định `/media`.
+  Docker: thêm volume `media` cho `api` và `web`, Caddy `handle /media/*` phục vụ tĩnh.
+- Chặn: chỉ `image/jpeg|png|webp|gif`, kiểm **magic bytes** không tin
+  `Content-Type`, giới hạn `UPLOAD_MAX_MB` (mặc định 10), tên file do server sinh
+  (không dùng `filename` làm path). Chỉ user đã đăng nhập.
+- Bảng `media_files` (id, path, mime, size, uploaded_by, created_at) để biết file nào
+  của ai, sau này dọn file mồ côi.
+
+### F-G-03 + F-G-13 — Editor WYSIWYG, nội dung là HTML
+
+- Frontend: `@tinymce/tinymce-react`, **self-host** `public/tinymce/` (bản gốc dùng
+  đúng cách này, `licenseKey: "gpl"` — dùng nội bộ nên GPL không thành vấn đề). Thay
+  `Textarea` nội dung trong [posts.tsx](../frontend/src/routes/posts.tsx).
+  Nút "Chèn nhiều ảnh" upload tuần tự rồi chèn `<img>` vào cuối nội dung như bản gốc.
+- Ô thumbnail: thêm nút upload cạnh ô URL.
+- Backend: `posts.body` lưu **HTML**. Làm sạch phía server bằng `nh3` (whitelist thẻ
+  bài viết, bỏ `script`/`on*`/`javascript:`) ở tạo/sửa bài.
+- F-G-13: `ai_writer` đang sinh markdown và [publishing.py](../backend/app/services/publishing.py)
+  đẩy nguyên markdown lên WordPress → WP hiện ký tự `#`, `**`. Sửa: chuyển markdown →
+  HTML (`markdown-it-py`) ngay khi AI trả bài, rồi qua `nh3`. Bài cũ chưa đăng có
+  body markdown → convert một lần trong migration.
+
+### F-G-05 — Gợi ý first comment gần đây
+
+- `GET /api/posts/recent-first-comments?lang_code=` — 20 cặp (text, link) gần nhất,
+  không trùng, lọc theo ngôn ngữ của fanpage đích.
+- Editor: dropdown "Dùng lại comment gần đây" cạnh ô first comment.
+
+**Xong khi**: viết bài có ảnh chèn giữa nội dung → duyệt → đăng WP → bài trên WP hiển
+thị đúng định dạng và ảnh.
+
+---
+
+## Đợt 3 — Lương & chấm công (F-G-06, F-G-07, F-G-08)
+
+- **F-G-07 Giờ công chuẩn theo tháng**: bảng `standard_hours(period PK, work_days,
+  hours_per_day, note)`. `GET/PUT /api/payroll/standard-hours?month=`. Payroll đọc
+  tháng đó, **không có thì rơi về `salary_rules`** như hiện nay. Tháng đã `paid` thì
+  khóa sửa.
+- **F-G-06 Tính lương 1 người + xóa**: `POST /api/payroll/compute?period=&user_id=`
+  (tái dùng `payroll.compute`, lọc 1 user; vẫn giữ luật "giữ lương cơ bản đã set").
+  `DELETE /api/payroll/items/{id}` chỉ khi run còn `draft`. Nút "Tính lại" từng dòng
+  ở [payroll.tsx](../frontend/src/routes/payroll.tsx).
+- **F-G-08 Sửa/xóa bản ghi chấm công**: `PATCH`/`DELETE /api/attendance/{id}`
+  (admin). Sửa giờ vào/ra → tính lại trễ/sớm/tổng giờ bằng hàm phân tích sẵn có.
+  Bị chặn khi tháng đã `paid`. Ghi audit (tự động qua middleware).
+
+Test: thêm vào `tests/test_hrm.py` — tính 1 người không đụng dòng người khác; xóa
+item ở run `approved` → 409; sửa giờ vào → số lần trễ cập nhật; giờ chuẩn tháng riêng
+cho ra lương khác tháng dùng mặc định.
+
+---
+
+## Đợt 4 — Lặt vặt
+
+| ID | Việc | Ghi chú |
+|---|---|---|
+| F-G-04 | Màn **Lịch sử đăng nhập** trong [logs.tsx](../frontend/src/routes/logs.tsx) | `auth.login` đã ghi vào audit log; thêm tab + search theo tên/IP. Ghi thêm đăng nhập **thất bại** (`auth.login_failed`, có IP) |
+| F-G-09 | Sửa bản ghi traffic thủ công | `PATCH /api/traffic/records/{id}` + nút Sửa |
+| F-G-10 | Nhân sự tự sửa đăng ký KPI | `PATCH /api/kpi/registrations/{id}` — chỉ chủ đơn, chỉ khi `pending` |
+| F-G-11 | Xóa spy idea | `DELETE /api/spy-ideas/{id}` — chủ ý tưởng hoặc A/M; ý tưởng gốc có bài con thì chặn |
+
+Cộng 14 mục ⏳ đã có ở FEATURES.md và làm được không cần credential: F-02-06, F-03-07,
+F-03-08, F-04-08, F-04-09, F-04-17, F-06-09, F-07-02, F-07-04, F-10-02, F-10-08,
+F-10-13, F-11-07, F-X1-05. (F-10-13 drill-down quốc gia cần thêm dimension `country`
+khi kéo GA4 — làm chung đợt 1 cho đỡ một lần sửa `ga4.py`.)
+
+---
+
+## Quy ước khi làm
+
+- Mỗi mục 1 commit, message bắt đầu bằng ID (`F-G-01: ...`).
+- Mỗi thay đổi schema = 1 migration Alembic, chạy được trên cả SQLite và Postgres.
+- Xong mục nào tick ☑ ở FEATURES.md và cập nhật số tổng đầu file.
+- Chạy `pytest` + smoke test 19 màn trước khi tick.
