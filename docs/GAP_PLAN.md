@@ -235,6 +235,38 @@ Test: thêm vào `tests/test_hrm.py` — tính 1 người không đụng dòng n
 item ở run `approved` → 409; sửa giờ vào → số lần trễ cập nhật; giờ chuẩn tháng riêng
 cho ra lương khác tháng dùng mặc định.
 
+### Đã làm đợt 3 (2026-12-07)
+
+| File | Việc |
+|---|---|
+| `models/hrm.py` | Bảng `standard_hours` (period PK, work_days, hours_per_day, note) |
+| `services/payroll.py` | `standard_for` (tháng > rule > cấu hình), `ensure_period_open`, `refresh_run_totals`, `delete_item`; `compute` chỉ xóa dòng của người được tính lại, giữ tạm ứng / hỗ trợ |
+| `services/attendance.py` | `apply_times` (giờ làm / trễ / về sớm từ giờ vào-ra); `analyze_day` dùng giờ/ngày của tháng nếu có |
+| `routers/hrm.py` | `POST /payroll/compute?user_id=`; `DELETE /payroll/items/{id}`; `GET/PUT/DELETE /payroll/standard-hours?month=`; `PATCH/DELETE /attendance/{id}`; chấm công tay cũng bị khóa khi tháng đã trả |
+| migration `c7d3e5a1f9b2` | Bảng `standard_hours` |
+| `frontend/routes/payroll.tsx` | Nút "N công chuẩn" mở hộp thoại giờ công chuẩn; mỗi dòng có "Tính lại" và "Xóa" (khi Nháp) |
+| `frontend/routes/attendance.tsx` | Tab "Chi tiết từng ngày": sửa / xóa bản ghi (admin) |
+| `tests/test_money.py`, `tests/test_hrm.py` | 6 test: tính 1 người, giữ tạm ứng, xóa dòng, giờ chuẩn tháng, sửa giờ → trễ, khóa tháng đã trả |
+
+Sửa thêm 2 lỗi có sẵn phát hiện khi làm:
+
+- `compute(user_ids=...)` cũ xóa **cả** bảng lương rồi chỉ ghi lại người được chọn —
+  nếu gọi cho 1 người là mất dòng của mọi người khác.
+- Bấm "Tính lại" làm mất tạm ứng / hỗ trợ đã nhập tay; hộp thoại "Sửa dòng lương" mở
+  lên luôn là 0, bấm Lưu là xóa tạm ứng đang có.
+
+Khác plan:
+
+- Audit ghi trực tiếp bằng `audit.log` (như các route khác), không qua middleware.
+- Sửa bản ghi chấm công đặt `source = "manual"`; chạy lại phân tích từ log thô vẫn ghi đè
+  (giữ luật F-13-09 "log thô là nguồn sự thật"). Muốn giữ kết quả lâu dài thì đi đường
+  giải trình.
+- Thêm `DELETE /payroll/standard-hours` để quay về mặc định.
+
+Đã kiểm trên trình duyệt (DB thử): đặt 20 công chuẩn → lương cơ bản 5/20 hợp đồng; nhập
+tạm ứng rồi "Tính lại" một người vẫn giữ; xóa dòng lương, số người giảm; sửa giờ vào
+09:00 → trễ 25 phút; xóa bản ghi chấm công.
+
 ---
 
 ## Đợt 4 — Lặt vặt

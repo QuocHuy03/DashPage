@@ -521,9 +521,9 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-G-03 | Editor WYSIWYG (TinyMCE self-host), dán ảnh tự upload | E W |
 | ☐ | F-G-04 | Màn Lịch sử đăng nhập: search + phân trang, ghi cả đăng nhập thất bại | A |
 | ☑ | F-G-05 | Gợi ý first comment gần đây, lọc theo ngôn ngữ | E W |
-| ☐ | F-G-06 | Tính lương cho **1 nhân sự** + xóa dòng lương (kỳ còn draft) | A |
-| ☐ | F-G-07 | Giờ công chuẩn **theo từng tháng** | A |
-| ☐ | F-G-08 | Sửa / xóa bản ghi chấm công | A |
+| ☑ | F-G-06 | Tính lương cho **1 nhân sự** + xóa dòng lương (kỳ còn draft) | A |
+| ☑ | F-G-07 | Giờ công chuẩn **theo từng tháng** | A |
+| ☑ | F-G-08 | Sửa / xóa bản ghi chấm công | A |
 | ☐ | F-G-09 | Sửa bản ghi traffic thủ công | A M |
 | ☐ | F-G-10 | Nhân sự tự sửa đăng ký KPI khi còn chờ duyệt | E W |
 | ☐ | F-G-11 | Xóa spy idea | E W A M |

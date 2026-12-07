@@ -85,6 +85,7 @@ export const qk = {
   explanationQuota: ["explanations", "quota"] as const,
   payrollRuns: ["payroll", "runs"] as const,
   payroll: (period: string) => ["payroll", period] as const,
+  standardHours: (period: string) => ["payroll", "standard-hours", period] as const,
   salaryRules: ["salary-rules"] as const,
 
   tokens: (params?: unknown) => ["tokens", params ?? {}] as const,

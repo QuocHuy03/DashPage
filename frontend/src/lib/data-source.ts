@@ -240,6 +240,15 @@ export interface PayrollRun {
   items: PayrollItem[]
 }
 
+/** F-G-07 — giờ công chuẩn của tháng. source "month" = đặt riêng cho tháng đó. */
+export interface StandardHours {
+  period: string
+  work_days: number
+  hours_per_day: number
+  note: string | null
+  source: "month" | "rule" | "config"
+}
+
 export interface CatalogItem {
   id: number
   kind: string
@@ -627,6 +636,9 @@ export const ds = {
   attendanceLogs: (params: Record<string, unknown> = {}) =>
     get<Record<string, unknown>[]>(`/attendance/logs${qs(params)}`),
   saveAttendance: (body: Record<string, unknown>) => write(() => api.post("/attendance", body)),
+  updateAttendance: (id: number, body: Record<string, unknown>) =>
+    write(() => api.patch<AttendanceRow>(`/attendance/${id}`, body)),
+  deleteAttendance: (id: number) => write(() => api.delete(`/attendance/${id}`)),
   analyzeAttendance: (params: Record<string, unknown> = {}) =>
     write(() => api.post<Record<string, unknown>>(`/attendance/analyze${qs(params)}`)),
   explanations: (params: Record<string, unknown> = {}) =>
@@ -639,10 +651,17 @@ export const ds = {
     write(() => api.post(`/explanations/${id}/review`, { approve, note })),
   payrollRuns: () => get<PayrollRun[]>("/payroll/runs"),
   payroll: (period: string) => get<PayrollRun>(`/payroll/${period}`),
-  computePayroll: (period?: string) =>
-    write(() => api.post<PayrollRun>(`/payroll/compute${qs({ period })}`)),
+  computePayroll: (period?: string, userId?: number) =>
+    write(() => api.post<PayrollRun>(`/payroll/compute${qs({ period, user_id: userId })}`)),
   adjustPayrollItem: (id: number, body: Record<string, unknown>) =>
     write(() => api.patch<PayrollItem>(`/payroll/items/${id}`, body)),
+  deletePayrollItem: (id: number) => write(() => api.delete(`/payroll/items/${id}`)),
+  standardHours: (period: string) =>
+    get<StandardHours>(`/payroll/standard-hours${qs({ month: period })}`),
+  saveStandardHours: (period: string, body: Record<string, unknown>) =>
+    write(() => api.put<StandardHours>(`/payroll/standard-hours${qs({ month: period })}`, body)),
+  resetStandardHours: (period: string) =>
+    write(() => api.delete<StandardHours>(`/payroll/standard-hours${qs({ month: period })}`)),
   setPayrollStatus: (period: string, status: string) =>
     write(() => api.post(`/payroll/${period}/status`, { status })),
   salaryRules: () => get<Record<string, unknown>[]>("/salary-rules"),

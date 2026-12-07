@@ -52,6 +52,7 @@ from app.models.hrm import (
     PayrollItem,
     PayrollRun,
     SalaryRule,
+    StandardHours,
 )
 from app.models.metrics import (
     FanpageDaily,
@@ -103,6 +104,7 @@ __all__ = [
     "MediaFile",
     "RevenueDaily",
     "SalaryRule",
+    "StandardHours",
     "Setting",
     "SpyIdea",
     "SpyPageSnapshot",

@@ -17,6 +17,7 @@ from app.models import (
     PayrollItem,
     PayrollRun,
     SalaryRule,
+    StandardHours,
     Team,
     User,
 )
@@ -37,6 +38,9 @@ from app.schemas import (
     ReviewIn,
     SalaryRuleIn,
     SalaryRuleOut,
+    StandardHoursIn,
+    StandardHoursOut,
+    AttendancePatchIn,
 )
 from app.services import attendance as att_svc
 from app.services import audit, config_store, gates, payroll as payroll_svc
@@ -138,6 +142,7 @@ async def publish_logs(db: Db, user: Me, payload: AttendanceLogBatchIn) -> dict:
 @attendance.post("", response_model=AttendanceOut, status_code=201)
 async def upsert_attendance(db: Db, user: RequireAdmin, payload: AttendanceIn) -> AttendanceOut:
     """F-13-04 — tao/sua ban ghi cham cong thu cong."""
+    await payroll_svc.ensure_period_open(db, period_of(payload.date), "sửa chấm công")
     row = (
         await db.execute(
             select(Attendance).where(
@@ -154,27 +159,7 @@ async def upsert_attendance(db: Db, user: RequireAdmin, payload: AttendanceIn) -
     row.work_days = payload.work_days
     row.note = payload.note
     row.source = "manual"
-    cfg = await att_svc.shift_config(db)
-    if payload.check_in and payload.check_out:
-        row.work_hours = round(
-            (
-                payload.check_out.hour * 60
-                + payload.check_out.minute
-                - payload.check_in.hour * 60
-                - payload.check_in.minute
-            )
-            / 60,
-            2,
-        )
-    if payload.check_in:
-        late = (
-            payload.check_in.hour * 60
-            + payload.check_in.minute
-            - cfg["start"].hour * 60
-            - cfg["start"].minute
-            - int(cfg["grace"])
-        )
-        row.late_minutes = max(0, late)
+    att_svc.apply_times(row, await att_svc.shift_config(db))
     await audit.log(
         db, actor=user, action="attendance.manual", entity="attendance", entity_id=payload.user_id,
         summary=f"Chấm công tay {payload.date} cho #{payload.user_id}",
@@ -183,6 +168,70 @@ async def upsert_attendance(db: Db, user: RequireAdmin, payload: AttendanceIn) -
     return AttendanceOut(
         **{c.name: getattr(row, c.name) for c in Attendance.__table__.columns}
     )
+
+
+async def _attendance_or_404(db: Db, attendance_id: int) -> Attendance:
+    row = await db.get(Attendance, attendance_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Bản ghi chấm công không tồn tại.")
+    return row
+
+
+def _attendance_out(row: Attendance) -> AttendanceOut:
+    return AttendanceOut(**{c.name: getattr(row, c.name) for c in Attendance.__table__.columns})
+
+
+@attendance.patch("/{attendance_id}", response_model=AttendanceOut)
+async def update_attendance(
+    db: Db, user: RequireAdmin, attendance_id: int, payload: AttendancePatchIn
+) -> AttendanceOut:
+    """F-G-08 — sua ban ghi. Doi gio vao/ra thi tre / som / tong gio tu tinh lai.
+
+    Ban ghi thanh "nhap tay": chay lai phan tich tu log tho van ghi de no (log tho
+    la nguon su that, F-13-09).
+    """
+    row = await _attendance_or_404(db, attendance_id)
+    await payroll_svc.ensure_period_open(db, period_of(row.date), "sửa chấm công")
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        return _attendance_out(row)
+    before = {k: str(getattr(row, k)) for k in changes}
+    for key, value in changes.items():
+        if key == "status" and value is None:
+            continue
+        if key == "work_days" and value is None:
+            continue
+        setattr(row, key, value)
+    row.source = "manual"
+    att_svc.apply_times(row, await att_svc.shift_config(db))
+    await audit.log(
+        db, actor=user, action="attendance.update", entity="attendance", entity_id=row.id,
+        summary=f"Sửa chấm công {row.date} của #{row.user_id}",
+        payload={"before": before, "after": {k: str(getattr(row, k)) for k in changes}},
+    )
+    await db.flush()
+    return _attendance_out(row)
+
+
+@attendance.delete("/{attendance_id}", response_model=Ok)
+async def delete_attendance(db: Db, user: RequireAdmin, attendance_id: int) -> Ok:
+    """F-G-08 — xoa ban ghi. Log quet the tho KHONG bi xoa, phan tich lai se sinh lai ngay do."""
+    row = await _attendance_or_404(db, attendance_id)
+    await payroll_svc.ensure_period_open(db, period_of(row.date), "xóa chấm công")
+    await audit.log(
+        db, actor=user, action="attendance.delete", entity="attendance", entity_id=row.id,
+        summary=f"Xóa chấm công {row.date} của #{row.user_id}",
+        level="warning",
+        payload={
+            "date": str(row.date),
+            "check_in": str(row.check_in),
+            "check_out": str(row.check_out),
+            "status": row.status,
+            "work_days": row.work_days,
+        },
+    )
+    await db.delete(row)
+    return Ok(message=f"Đã xóa chấm công ngày {row.date}.")
 
 
 @attendance.post("/analyze")
@@ -383,6 +432,61 @@ async def list_runs(db: Db, user: RequireManager) -> list[PayrollRunOut]:
     ]
 
 
+# Khai bao TRUOC "/{period}", neu khong "standard-hours" bi hieu la mot period.
+@payroll.get("/standard-hours", response_model=StandardHoursOut)
+async def get_standard_hours(
+    db: Db, user: RequireManager, month: str | None = None
+) -> StandardHoursOut:
+    """F-G-07 — gio cong chuan cua thang (dat rieng, hoac mac dinh dang dung)."""
+    period = month or period_of()
+    parse_period(period)
+    return StandardHoursOut(**await payroll_svc.standard_for(db, period))
+
+
+@payroll.put("/standard-hours", response_model=StandardHoursOut)
+async def set_standard_hours(
+    db: Db, user: RequireAdmin, payload: StandardHoursIn, month: str | None = None
+) -> StandardHoursOut:
+    """F-G-07 — dat gio cong chuan rieng cho thang. Thang da tra luong thi khoa."""
+    period = month or period_of()
+    parse_period(period)
+    await payroll_svc.ensure_period_open(db, period, "đổi giờ công chuẩn")
+    row = await db.get(StandardHours, period)
+    if row is None:
+        row = StandardHours(period=period, work_days=payload.work_days)
+        db.add(row)
+    row.work_days = payload.work_days
+    row.hours_per_day = payload.hours_per_day
+    row.note = payload.note
+    row.updated_by_id = user.id
+    await audit.log(
+        db, actor=user, action="payroll.standard_hours", entity="standard_hours",
+        entity_id=period,
+        summary=f"Giờ công chuẩn {period}: {payload.work_days} ngày × {payload.hours_per_day} giờ",
+    )
+    await db.flush()
+    return StandardHoursOut(**await payroll_svc.standard_for(db, period))
+
+
+@payroll.delete("/standard-hours", response_model=StandardHoursOut)
+async def reset_standard_hours(
+    db: Db, user: RequireAdmin, month: str | None = None
+) -> StandardHoursOut:
+    """Bo gio cong chuan rieng, quay ve mac dinh (salary_rules / cau hinh)."""
+    period = month or period_of()
+    parse_period(period)
+    await payroll_svc.ensure_period_open(db, period, "đổi giờ công chuẩn")
+    row = await db.get(StandardHours, period)
+    if row is not None:
+        await db.delete(row)
+        await audit.log(
+            db, actor=user, action="payroll.standard_hours", entity="standard_hours",
+            entity_id=period, summary=f"Bỏ giờ công chuẩn riêng của {period}",
+        )
+        await db.flush()
+    return StandardHoursOut(**await payroll_svc.standard_for(db, period))
+
+
 @payroll.get("/{period}", response_model=PayrollRunOut)
 async def get_run(db: Db, user: RequireManager, period: str) -> PayrollRunOut:
     run = (
@@ -427,16 +531,33 @@ async def get_run(db: Db, user: RequireManager, period: str) -> PayrollRunOut:
 
 
 @payroll.post("/compute", response_model=PayrollRunOut)
-async def compute(db: Db, user: RequireAdmin, period: str | None = None) -> PayrollRunOut:
+async def compute(
+    db: Db, user: RequireAdmin, period: str | None = None, user_id: int | None = None
+) -> PayrollRunOut:
     """F-13-06 — "Dong bo Luong Thang". GIU NGUYEN luong co ban da set.
 
+    Co user_id: chi tinh lai dong cua nguoi do (F-G-06), dong nguoi khac giu nguyen.
     Chay lai cung mot thang khong nhan doi dong nao (xem luat o services/payroll.py).
     """
-    run = await payroll_svc.compute(db, period=period, actor=user)
+    target: User | None = None
+    if user_id is not None:
+        target = await db.get(User, user_id)
+        if target is None or not target.is_active:
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND, detail="Nhân sự không tồn tại hoặc đã nghỉ."
+            )
+    run = await payroll_svc.compute(
+        db, period=period, actor=user, user_ids=[user_id] if user_id is not None else None
+    )
     await db.flush()
+    summary = (
+        f"Tính lại lương {run.period} cho {target.full_name}"
+        if target is not None
+        else f"Tính lương {run.period}: {run.headcount} người, tổng {run.total_amount:,.0f}đ"
+    )
     await audit.log(
         db, actor=user, action="payroll.compute", entity="payroll", entity_id=run.id,
-        summary=f"Tính lương {run.period}: {run.headcount} người, tổng {run.total_amount:,.0f}đ",
+        summary=summary,
     )
     return await get_run(db, user, run.period)
 
@@ -470,6 +591,24 @@ async def adjust_item(
     return PayrollItemOut(
         **{c.name: getattr(item, c.name) for c in PayrollItem.__table__.columns}
     )
+
+
+@payroll.delete("/items/{item_id}", response_model=Ok)
+async def delete_item(db: Db, user: RequireAdmin, item_id: int) -> Ok:
+    """F-G-06 — xoa dong luong (vd nguoi nghi giua thang). Chi khi bang luong con Nhap."""
+    item = await db.get(PayrollItem, item_id)
+    if item is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Dòng lương không tồn tại.")
+    who = await db.get(User, item.user_id)
+    name = who.full_name if who else f"#{item.user_id}"
+    amount = float(item.total)
+    run = await payroll_svc.delete_item(db, item=item)
+    await audit.log(
+        db, actor=user, action="payroll.delete_item", entity="payroll_item", entity_id=item_id,
+        summary=f"Xóa dòng lương {run.period} của {name} ({amount:,.0f}đ)",
+        level="warning",
+    )
+    return Ok(message=f"Đã xóa dòng lương của {name}.")
 
 
 @payroll.post("/{period}/status", response_model=Ok)

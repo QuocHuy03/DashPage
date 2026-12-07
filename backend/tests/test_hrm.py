@@ -245,3 +245,104 @@ async def test_phan_tich_cong_tu_log_quet_the(client):
     # Vao 08:52, gio chuan 08:30, cho pha 5 phut -> tre 17 phut.
     assert row.late_minutes == 17
     assert row.status == "late"
+
+
+async def _employee_id() -> int:
+    async with SessionLocal() as db:
+        return (
+            await db.execute(select(User.id).where(User.email == "employee@test.vn"))
+        ).scalar_one()
+
+
+async def test_sua_gio_vao_thi_tinh_lai_tre_va_xoa_duoc(client):
+    """F-G-08 — sua gio vao/ra thi tre / som / tong gio tu tinh lai; xoa duoc ban ghi."""
+    admin = await login(client, "admin@test.vn")
+    user_id = await _employee_id()
+    day = today_local() - timedelta(days=25)
+
+    created = await client.post(
+        "/api/attendance",
+        headers=auth(admin),
+        json={"user_id": user_id, "date": str(day), "check_in": "08:30", "check_out": "17:30"},
+    )
+    assert created.status_code == 201, created.text
+    row = created.json()
+    assert row["late_minutes"] == 0
+    assert row["work_hours"] == 9.0
+
+    # Vao 09:00, chuan 08:30, cho pha 5 phut -> tre 25. Ra 17:00 -> ve som 30.
+    patched = await client.patch(
+        f"/api/attendance/{row['id']}",
+        headers=auth(admin),
+        json={"check_in": "09:00", "check_out": "17:00", "note": "sửa tay"},
+    )
+    assert patched.status_code == 200, patched.text
+    after = patched.json()
+    assert after["late_minutes"] == 25
+    assert after["early_leave_minutes"] == 30
+    assert after["work_hours"] == 8.0
+    assert after["note"] == "sửa tay"
+    assert after["source"] == "manual"
+    # Khong gui status thi status giu nguyen.
+    assert after["status"] == row["status"]
+
+    # Nhan vien thuong khong sua / xoa duoc.
+    emp = await login(client, "employee@test.vn")
+    denied = await client.patch(
+        f"/api/attendance/{row['id']}", headers=auth(emp), json={"check_in": "08:00"}
+    )
+    assert denied.status_code == 403
+
+    removed = await client.delete(f"/api/attendance/{row['id']}", headers=auth(admin))
+    assert removed.status_code == 200, removed.text
+    async with SessionLocal() as db:
+        assert await db.get(Attendance, row["id"]) is None
+    missing = await client.delete(f"/api/attendance/{row['id']}", headers=auth(admin))
+    assert missing.status_code == 404
+
+
+async def test_thang_da_tra_luong_thi_khoa_cham_cong(client):
+    """F-G-08 — bang luong thang da tra thi khong sua / xoa / them cham cong thang do."""
+    admin = await login(client, "admin@test.vn")
+    user_id = await _employee_id()
+    period = "2020-01"
+
+    created = await client.post(
+        "/api/attendance",
+        headers=auth(admin),
+        json={"user_id": user_id, "date": "2020-01-15", "check_in": "08:30", "check_out": "17:30"},
+    )
+    assert created.status_code == 201, created.text
+    att_id = created.json()["id"]
+
+    assert (
+        await client.post(f"/api/payroll/compute?period={period}", headers=auth(admin))
+    ).status_code == 200
+    paid = await client.post(
+        f"/api/payroll/{period}/status", headers=auth(admin), json={"status": "paid"}
+    )
+    assert paid.status_code == 200, paid.text
+    try:
+        for res in (
+            await client.patch(
+                f"/api/attendance/{att_id}", headers=auth(admin), json={"check_in": "09:00"}
+            ),
+            await client.delete(f"/api/attendance/{att_id}", headers=auth(admin)),
+            await client.post(
+                "/api/attendance",
+                headers=auth(admin),
+                json={"user_id": user_id, "date": "2020-01-16"},
+            ),
+        ):
+            assert res.status_code == 409, res.text
+            assert "đã trả" in res.json()["detail"]
+    finally:
+        await client.post(
+            f"/api/payroll/{period}/status", headers=auth(admin), json={"status": "draft"}
+        )
+
+    # Mo khoa thi sua duoc.
+    ok = await client.patch(
+        f"/api/attendance/{att_id}", headers=auth(admin), json={"check_in": "09:00"}
+    )
+    assert ok.status_code == 200, ok.text

@@ -164,6 +164,24 @@ class SalaryRule(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
+class StandardHours(Base, TimestampMixin):
+    """Gio cong chuan RIENG cua mot thang (F-G-07).
+
+    Thang co le / Tet thi so ngay cong chuan khac thang thuong. Co dong o day thi
+    payroll dung no; khong co thi roi ve salary_rules nhu cu.
+    """
+
+    __tablename__ = "standard_hours"
+
+    period: Mapped[str] = mapped_column(String(7), primary_key=True)
+    work_days: Mapped[float] = mapped_column(Float, nullable=False)
+    hours_per_day: Mapped[float] = mapped_column(Float, default=8.0, nullable=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
 class PayrollRun(Base, TimestampMixin):
     """Mot lan chay bang luong cho mot thang. Chay lai ghi de dong cua chinh no."""
 

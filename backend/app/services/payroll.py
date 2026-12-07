@@ -36,10 +36,84 @@ from app.models import (
     PayrollRun,
     Post,
     SalaryRule,
+    StandardHours,
     User,
 )
 from app.services import config_store, kpi
 from app.services.traffic import get_user_monthly_traffic
+
+
+async def ensure_period_open(db: AsyncSession, period: str, what: str = "sửa") -> None:
+    """Luat 3 cho moi thu dan den tien cua thang: thang da tra thi khoa."""
+    run = (
+        await db.execute(select(PayrollRun).where(PayrollRun.period == period))
+    ).scalar_one_or_none()
+    if run is not None and run.status == "paid":
+        raise HTTPException(
+            http.HTTP_409_CONFLICT,
+            detail=f"Bảng lương {period} đã trả, phải mở khóa trước khi {what}.",
+        )
+
+
+async def standard_for(
+    db: AsyncSession, period: str, rule: SalaryRule | None = None
+) -> dict:
+    """Gio cong chuan cua thang (F-G-07): dong rieng cua thang > rule > cau hinh."""
+    row = await db.get(StandardHours, period)
+    if row is not None:
+        return {
+            "period": period,
+            "work_days": float(row.work_days),
+            "hours_per_day": float(row.hours_per_day),
+            "note": row.note,
+            "source": "month",
+        }
+    if rule is None:
+        rule = await pick_rule(db, period)
+    if rule is not None:
+        return {
+            "period": period,
+            "work_days": float(rule.standard_work_days),
+            "hours_per_day": float(rule.standard_hours_per_day),
+            "note": None,
+            "source": "rule",
+        }
+    return {
+        "period": period,
+        "work_days": await config_store.get_float(db, "standard_work_days", 26),
+        "hours_per_day": await config_store.get_float(db, "standard_hours_per_day", 8.0),
+        "note": None,
+        "source": "config",
+    }
+
+
+def _item_total(item: PayrollItem) -> float:
+    return round(
+        float(item.base_salary)
+        + float(item.position_allowance)
+        + float(item.bonus)
+        + float(item.traffic_amount)
+        + float(item.posts_amount)
+        - float(item.penalty)
+        - float(item.advance)
+        + float(item.support),
+        2,
+    )
+
+
+async def refresh_run_totals(db: AsyncSession, run: PayrollRun) -> PayrollRun:
+    """Tong va so nguoi cua run lay tu chinh cac dong trong DB."""
+    await db.flush()
+    total, count = (
+        await db.execute(
+            select(
+                func.coalesce(func.sum(PayrollItem.total), 0), func.count(PayrollItem.id)
+            ).where(PayrollItem.run_id == run.id)
+        )
+    ).one()
+    run.total_amount = round(float(total or 0), 2)
+    run.headcount = int(count or 0)
+    return run
 
 
 async def pick_rule(db: AsyncSession, period: str, role: str | None = None) -> SalaryRule | None:
@@ -67,19 +141,21 @@ async def compute(
     actor: User | None = None,
     user_ids: list[int] | None = None,
 ) -> PayrollRun:
-    """Tinh (hoac tinh lai) bang luong mot thang."""
+    """Tinh (hoac tinh lai) bang luong mot thang.
+
+    user_ids=None: ca cong ty. Co user_ids: chi tinh lai dong cua nhung nguoi do,
+    dong cua nguoi khac giu nguyen (F-G-06).
+
+    Tam ung / ho tro la so nhap tay — tinh lai KHONG xoa chung.
+    """
     period = period or period_of()
     start, end = parse_period(period)
 
+    # Luat 3.
+    await ensure_period_open(db, period, "tính lại")
     run = (
         await db.execute(select(PayrollRun).where(PayrollRun.period == period))
     ).scalar_one_or_none()
-    if run is not None and run.status == "paid":
-        # Luat 3.
-        raise HTTPException(
-            http.HTTP_409_CONFLICT,
-            detail=f"Bảng lương {period} đã trả, phải mở khóa trước khi tính lại.",
-        )
     if run is None:
         run = PayrollRun(period=period, status="draft")
         db.add(run)
@@ -87,9 +163,8 @@ async def compute(
 
     rule = await pick_rule(db, period)
     company_rate = await config_store.get_float(db, "traffic_rate", 30.0)
-    standard_days = float(
-        rule.standard_work_days if rule else await config_store.get_float(db, "standard_work_days", 26)
-    )
+    standard = await standard_for(db, period, rule)
+    standard_days = float(standard["work_days"])
     late_penalty = float(
         rule.late_penalty_per_time
         if rule
@@ -104,10 +179,23 @@ async def compute(
         q = q.where(User.id.in_(user_ids))
     people = list((await db.execute(q)).scalars())
     ids = [u.id for u in people]
+
+    # Dong cu trong pham vi tinh lai: giu so nhap tay, roi xoa de ghi lai (luat 1).
+    old_q = select(PayrollItem).where(PayrollItem.run_id == run.id)
+    if user_ids is not None:
+        old_q = old_q.where(PayrollItem.user_id.in_(user_ids))
+    old_items = list((await db.execute(old_q)).scalars())
+    manual = {
+        it.user_id: (float(it.advance or 0), float(it.support or 0)) for it in old_items
+    }
+    for it in old_items:
+        await db.delete(it)
+    await db.flush()
+
     if not ids:
-        run.total_amount = 0
-        run.headcount = 0
-        return run
+        run.rule_id = rule.id if rule else None
+        run.run_by_id = actor.id if actor else None
+        return await refresh_run_totals(db, run)
 
     traffic = await get_user_monthly_traffic(db, period, ids)
 
@@ -163,11 +251,7 @@ async def compute(
         ).scalars()
     }
 
-    # Xoa cac dong cu cua lan chay nay roi ghi lai -> idempotent (luat 1).
-    await db.execute(PayrollItem.__table__.delete().where(PayrollItem.run_id == run.id))
-
     now = now_utc()
-    total_amount = 0.0
     for user in people:
         a = att.get(user.id, {"work_days": 0.0, "late_minutes": 0, "late_times": 0})
         reg = regs.get(user.id)
@@ -197,11 +281,12 @@ async def compute(
 
         penalty = round(a["late_times"] * late_penalty, 2)
         allowance = float(user.position_allowance or 0)
+        advance, support = manual.get(user.id, (0.0, 0.0))
 
         item_total = round(
-            base + allowance + bonus + traffic_amount + posts_amount - penalty, 2
+            base + allowance + bonus + traffic_amount + posts_amount - penalty - advance + support,
+            2,
         )
-        total_amount += item_total
 
         db.add(
             PayrollItem(
@@ -216,8 +301,8 @@ async def compute(
                 posts_amount=posts_amount,
                 bonus=bonus,
                 penalty=penalty,
-                advance=0,
-                support=0,
+                advance=advance,
+                support=support,
                 total=item_total,
                 work_days=work_days,
                 late_times=a["late_times"],
@@ -228,6 +313,8 @@ async def compute(
                     "rule_name": rule.name if rule else "mac dinh",
                     "coefficient": coef,
                     "standard_work_days": standard_days,
+                    # month = gio cong chuan rieng cua thang, rule / config = mac dinh.
+                    "standard_source": standard["source"],
                     "work_ratio": round(ratio, 4),
                     "traffic_cap": traffic_cap,
                     "post_rate": post_rate,
@@ -236,7 +323,7 @@ async def compute(
                     "late_penalty_per_time": late_penalty,
                     "formula": (
                         "base*ratio + allowance + bonus + sessions*coef "
-                        "+ posts*post_rate - late_times*penalty"
+                        "+ posts*post_rate - late_times*penalty - advance + support"
                     ),
                 },
                 computed_at=now,
@@ -245,9 +332,7 @@ async def compute(
 
     run.rule_id = rule.id if rule else None
     run.run_by_id = actor.id if actor else None
-    run.headcount = len(people)
-    run.total_amount = round(total_amount, 2)
-    return run
+    return await refresh_run_totals(db, run)
 
 
 async def adjust_item(
@@ -265,29 +350,26 @@ async def adjust_item(
         item.support = support
     if bonus is not None:
         item.bonus = bonus
-    item.total = round(
-        float(item.base_salary)
-        + float(item.position_allowance)
-        + float(item.bonus)
-        + float(item.traffic_amount)
-        + float(item.posts_amount)
-        - float(item.penalty)
-        - float(item.advance)
-        + float(item.support),
-        2,
-    )
+    item.total = _item_total(item)
     run = (
         await db.execute(select(PayrollRun).where(PayrollRun.id == item.run_id))
     ).scalar_one()
-    total = (
-        await db.execute(
-            select(func.coalesce(func.sum(PayrollItem.total), 0)).where(
-                PayrollItem.run_id == run.id
-            )
-        )
-    ).scalar_one()
-    run.total_amount = float(total or 0)
+    await refresh_run_totals(db, run)
     return item
+
+
+async def delete_item(db: AsyncSession, *, item: PayrollItem) -> PayrollRun:
+    """Xoa dong luong (F-G-06). Chi khi bang luong con nhap — da chot thi phai mo lai."""
+    run = (
+        await db.execute(select(PayrollRun).where(PayrollRun.id == item.run_id))
+    ).scalar_one()
+    if run.status != "draft":
+        raise HTTPException(
+            http.HTTP_409_CONFLICT,
+            detail=f"Bảng lương {run.period} đã chốt, phải mở lại về Nháp trước khi xóa dòng.",
+        )
+    await db.delete(item)
+    return await refresh_run_totals(db, run)
 
 
 async def set_status(db: AsyncSession, *, run: PayrollRun, to: str, actor: User) -> PayrollRun:

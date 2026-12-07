@@ -899,6 +899,16 @@ class AttendanceIn(BaseModel):
     note: str | None = None
 
 
+class AttendancePatchIn(BaseModel):
+    """F-G-08 — sua mot ban ghi. Chi gui cot can doi; gio vao/ra doi thi tre/som tu tinh lai."""
+
+    check_in: time | None = None
+    check_out: time | None = None
+    status: AttStatus | None = None
+    work_days: float | None = Field(default=None, ge=0, le=1)
+    note: str | None = None
+
+
 class AttendanceSummaryOut(BaseModel):
     user_id: int
     user_name: str | None
@@ -1018,6 +1028,21 @@ class PayrollAdjustIn(BaseModel):
 
 class PayrollStatusIn(BaseModel):
     status: Literal["draft", "approved", "paid"]
+
+
+class StandardHoursIn(BaseModel):
+    work_days: float = Field(gt=0, le=31)
+    hours_per_day: float = Field(default=8.0, gt=0, le=24)
+    note: str | None = None
+
+
+class StandardHoursOut(BaseModel):
+    period: str
+    work_days: float
+    hours_per_day: float
+    note: str | None = None
+    # month = dat rieng cho thang; rule / config = dang dung mac dinh.
+    source: Literal["month", "rule", "config"]
 
 
 class SalaryRuleOut(ApiModel):
