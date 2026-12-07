@@ -240,6 +240,24 @@ export interface PayrollRun {
   items: PayrollItem[]
 }
 
+/** F-G-04 — một lần đăng nhập (thành công hoặc thất bại). */
+export interface LoginEvent {
+  id: number
+  created_at: string
+  ok: boolean
+  user_id: number | null
+  user_name: string | null
+  login: string | null
+  reason: "unknown_user" | "bad_password" | "disabled" | null
+  summary: string | null
+  ip: string | null
+}
+
+export interface LoginHistory {
+  total: number
+  items: LoginEvent[]
+}
+
 /** F-G-07 — giờ công chuẩn của tháng. source "month" = đặt riêng cho tháng đó. */
 export interface StandardHours {
   period: string
@@ -345,6 +363,7 @@ export interface SpyIdea {
   language_code: string | null
   core_emotion: string | null
   click_trigger: string | null
+  captured_by_id: number | null
   captured_by_name: string | null
   posted_at: string | null
   captured_at: string | null
@@ -576,6 +595,8 @@ export const ds = {
   createTrafficRecord: (body: Record<string, unknown>) =>
     write(() => api.post("/traffic/records", body)),
   deleteTrafficRecord: (id: number) => write(() => api.delete(`/traffic/records/${id}`)),
+  updateTrafficRecord: (id: number, body: Record<string, unknown>) =>
+    write(() => api.patch(`/traffic/records/${id}`, body)),
   syncGa4: () => write(() => api.post<Record<string, unknown>>("/traffic/sync-ga4")),
   trafficUnattributed: (days = 30) =>
     get<TrafficUnattributed>(`/traffic/unattributed?days=${days}`),
@@ -611,6 +632,8 @@ export const ds = {
     write(() => api.post<KpiRegistration>("/kpi/registrations", body)),
   reviewKpi: (id: number, body: Record<string, unknown>) =>
     write(() => api.post<KpiRegistration>(`/kpi/registrations/${id}/review`, body)),
+  updateKpiRegistration: (id: number, body: Record<string, unknown>) =>
+    write(() => api.patch<KpiRegistration>(`/kpi/registrations/${id}`, body)),
 
   /* --- bao cao --- */
   leaderboard: (params: Record<string, unknown> = {}) =>
@@ -717,6 +740,8 @@ export const ds = {
     write(() => api.post<Record<string, unknown>>("/settings/telegram/test", { kind, text })),
   logs: (params: Record<string, unknown> = {}) =>
     get<ActivityLogRow[]>(`/logs${qs(params)}`),
+  loginHistory: (params: Record<string, unknown> = {}) =>
+    get<LoginHistory>(`/logs/logins${qs(params)}`),
   notifications: () => get<Record<string, unknown>[]>("/notifications"),
   readAllNotifications: () => write(() => api.post("/notifications/read-all")),
   cronJobs: () => get<CronJob[]>("/cron/jobs"),
@@ -742,4 +767,5 @@ export const ds = {
     write(() => api.post<SpyIdea>("/spy-ideas", body)),
   tagSpyIdea: (id: number, body: Record<string, unknown>) =>
     write(() => api.patch<SpyIdea>(`/spy-ideas/${id}`, body)),
+  deleteSpyIdea: (id: number) => write(() => api.delete(`/spy-ideas/${id}`)),
 }

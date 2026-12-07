@@ -12,6 +12,7 @@ from app.models import KpiRegistration, Team, User
 from app.schemas import (
     KpiApproveIn,
     KpiRegistrationIn,
+    KpiRegistrationPatchIn,
     KpiRegistrationOut,
     KpiRowOut,
     Ok,
@@ -103,6 +104,21 @@ async def register(db: Db, user: Me, payload: KpiRegistrationIn) -> KpiRegistrat
             )
         target_user_id = payload.user_id
 
+    # Da duyet thi khong tu ghi de (service truoc day van ghi de so de xuat).
+    existing = (
+        await db.execute(
+            select(KpiRegistration.status).where(
+                KpiRegistration.user_id == target_user_id,
+                KpiRegistration.period == payload.period,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing == "approved":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail=f"Đăng ký KPI {payload.period} đã được duyệt, phải nhờ admin mở lại mới sửa được.",
+        )
+
     row = await kpi_svc.register(
         db,
         user_id=target_user_id,
@@ -116,6 +132,45 @@ async def register(db: Db, user: Me, payload: KpiRegistrationIn) -> KpiRegistrat
     await audit.log(
         db, actor=user, action="kpi.register", entity="kpi", entity_id=row.id,
         summary=f"Đăng ký KPI {payload.period}: {payload.target_traffic:,} views",
+    )
+    return KpiRegistrationOut(
+        **{c.name: getattr(row, c.name) for c in KpiRegistration.__table__.columns}
+    )
+
+
+@router.patch("/registrations/{reg_id}", response_model=KpiRegistrationOut)
+async def update_registration(
+    db: Db, user: Me, reg_id: int, payload: KpiRegistrationPatchIn
+) -> KpiRegistrationOut:
+    """F-G-10 — nhan vien tu sua dang ky KPI cua MINH khi con cho duyet.
+
+    Bi tu choi thi sua lai duoc va quay ve cho duyet. Da duyet thi phai admin mo lai.
+    """
+    row = await db.get(KpiRegistration, reg_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Đăng ký KPI không tồn tại.")
+    if row.user_id != user.id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, detail="Chỉ người đăng ký mới sửa được đăng ký KPI này."
+        )
+    if row.status == "approved":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Đăng ký đã được duyệt, phải nhờ admin mở lại mới sửa được.",
+        )
+    changes = payload.model_dump(exclude_unset=True)
+    for key in ("target_traffic", "desired_base_salary"):
+        if key in changes and changes[key] is None:
+            changes.pop(key)
+    for key, value in changes.items():
+        setattr(row, key, value)
+    was = row.status
+    row.status = "pending"
+    await db.flush()
+    await audit.log(
+        db, actor=user, action="kpi.update", entity="kpi", entity_id=row.id,
+        summary=f"Sửa đăng ký KPI {row.period}: {row.target_traffic:,} views"
+        + (" (gửi lại sau khi bị từ chối)" if was == "rejected" else ""),
     )
     return KpiRegistrationOut(
         **{c.name: getattr(row, c.name) for c in KpiRegistration.__table__.columns}

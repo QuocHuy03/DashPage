@@ -657,6 +657,22 @@ class TrafficRecordOut(ApiModel):
     created_at: datetime
 
 
+class TrafficRecordPatchIn(BaseModel):
+    """F-G-09 — sua ban ghi traffic tay. Chi gui cot can doi."""
+
+    website_id: int | None = None
+    fanpage_id: int | None = None
+    post_id: int | None = None
+    slug: str | None = None
+    url: str | None = None
+    views: int | None = Field(default=None, ge=0)
+    topic: str | None = None
+    country_code: str | None = None
+    language_code: str | None = None
+    recorded_on: date | None = None
+    note: str | None = None
+
+
 class TrafficRecordIn(BaseModel):
     website_id: int | None = None
     fanpage_id: int | None = None
@@ -746,6 +762,15 @@ class KpiRegistrationIn(BaseModel):
     commitment: str | None = None
     note: str | None = None
     user_id: int | None = None
+
+
+class KpiRegistrationPatchIn(BaseModel):
+    """F-G-10 — nhan vien sua dang ky cua minh khi con cho duyet."""
+
+    target_traffic: int | None = Field(default=None, ge=0)
+    desired_base_salary: float | None = Field(default=None, ge=0)
+    commitment: str | None = None
+    note: str | None = None
 
 
 class KpiApproveIn(BaseModel):

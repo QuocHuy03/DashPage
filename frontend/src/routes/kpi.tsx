@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { CalendarDays, CheckCircle2, Medal, Send, XCircle } from "lucide-react"
+import { CalendarDays, CheckCircle2, Medal, Pencil, Send, XCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -131,6 +131,86 @@ function RegisterDialog({ period }: { period: string }) {
   )
 }
 
+/** F-G-10 — tự sửa đăng ký của mình khi chưa duyệt. Nơi gọi đặt key theo reg.id. */
+function EditKpiDialog({ reg, onClose }: { reg: KpiRegistration | null; onClose: () => void }) {
+  const [target, setTarget] = useState(String(reg?.target_traffic ?? ""))
+  const [salary, setSalary] = useState(String(reg?.desired_base_salary ?? ""))
+  const [commitment, setCommitment] = useState(reg?.commitment ?? "")
+
+  const save = useAction({
+    run: () =>
+      ds.updateKpiRegistration(reg!.id, {
+        target_traffic: Number(target) || 0,
+        desired_base_salary: Number(salary) || 0,
+        commitment: commitment.trim() || null,
+      }),
+    success:
+      reg?.status === "rejected"
+        ? "Đã sửa và gửi lại đăng ký KPI, chờ admin duyệt."
+        : "Đã sửa đăng ký KPI.",
+    invalidate: [qk.kpiRegistrations(), qk.kpi(), qk.dashboard("me")],
+    onDone: onClose,
+  })
+
+  return (
+    <Dialog open={reg !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Sửa đăng ký KPI tháng {reg?.period}</DialogTitle>
+          <DialogDescription>
+            {reg?.status === "rejected"
+              ? "Đăng ký bị từ chối — sửa theo phản hồi của admin rồi lưu là gửi lại chờ duyệt."
+              : "Còn chờ duyệt nên sửa được. Duyệt rồi thì phải nhờ admin mở lại."}
+          </DialogDescription>
+        </DialogHeader>
+        {reg?.admin_feedback ? (
+          <p className="bg-muted rounded-md p-2 text-sm">
+            <span className="text-muted-foreground">Phản hồi admin: </span>
+            {reg.admin_feedback}
+          </p>
+        ) : null}
+        <div className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor="ektarget">Traffic mong muốn (sessions)</Label>
+            <Input
+              id="ektarget"
+              type="number"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="eksalary">Lương cơ bản mong muốn (VNĐ)</Label>
+            <Input
+              id="eksalary"
+              type="number"
+              value={salary}
+              onChange={(e) => setSalary(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="ekcommit">Ghi chú cam kết</Label>
+            <Textarea
+              id="ekcommit"
+              rows={3}
+              value={commitment}
+              onChange={(e) => setCommitment(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button onClick={() => save.mutate()} disabled={!target || save.isPending}>
+            {save.isPending ? "Đang lưu…" : "Lưu"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function ApproveDialog({
   reg,
   onClose,
@@ -248,6 +328,8 @@ export default function KpiPage() {
   const isAdmin = atLeast(me, "admin")
   const [period, setPeriod] = useState(currentPeriod)
   const [reviewing, setReviewing] = useState<KpiRegistration | null>(null)
+  const [editingReg, setEditingReg] = useState<KpiRegistration | null>(null)
+  const myId = me?.id
 
   const { data, isLoading } = useQuery({
     queryKey: qk.kpi({ period }),
@@ -456,15 +538,23 @@ export default function KpiPage() {
         header: "",
         meta: { label: "Thao tác", align: "right" },
         enableSorting: false,
-        cell: ({ row }) =>
-          isAdmin && row.original.status === "pending" ? (
-            <Button size="sm" variant="outline" onClick={() => setReviewing(row.original)}>
-              Duyệt
-            </Button>
-          ) : null,
+        cell: ({ row }) => (
+          <div className="flex justify-end gap-1">
+            {row.original.user_id === myId && row.original.status !== "approved" ? (
+              <Button size="sm" variant="ghost" onClick={() => setEditingReg(row.original)}>
+                <Pencil className="size-3.5" /> Sửa
+              </Button>
+            ) : null}
+            {isAdmin && row.original.status === "pending" ? (
+              <Button size="sm" variant="outline" onClick={() => setReviewing(row.original)}>
+                Duyệt
+              </Button>
+            ) : null}
+          </div>
+        ),
       },
     ],
-    [isAdmin],
+    [isAdmin, myId],
   )
 
   return (
@@ -544,6 +634,11 @@ export default function KpiPage() {
         key={reviewing?.id ?? 0}
         reg={reviewing}
         onClose={() => setReviewing(null)}
+      />
+      <EditKpiDialog
+        key={`edit-${editingReg?.id ?? 0}`}
+        reg={editingReg}
+        onClose={() => setEditingReg(null)}
       />
     </>
   )

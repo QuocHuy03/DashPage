@@ -283,6 +283,21 @@ F-03-08, F-04-08, F-04-09, F-04-17, F-06-09, F-07-02, F-07-04, F-10-02, F-10-08,
 F-10-13, F-11-07, F-X1-05. (F-10-13 drill-down quốc gia cần thêm dimension `country`
 khi kéo GA4 — làm chung đợt 1 cho đỡ một lần sửa `ga4.py`.)
 
+### Đã làm đợt 4a (2026-12-07)
+
+| File | Việc |
+|---|---|
+| `routers/auth.py` | Đăng nhập thất bại ghi `auth.login_failed` (level warning, payload `{login, reason}` — không lưu mật khẩu). Ghi bằng **session riêng** commit ngay, vì session của request bị rollback khi trả 401 |
+| `routers/system.py` | `GET /logs/logins` (chỉ admin): search tên / email / IP, lọc thành công / thất bại, khoảng ngày, phân trang, trả `total` |
+| `routers/traffic.py` | `PATCH /traffic/records/{id}` (A M) — sửa views / ngày / đích; bỏ hết đích thì 422 |
+| `routers/kpi.py` | `PATCH /kpi/registrations/{id}` — chỉ chủ đơn, đơn đã duyệt thì 409, đơn bị từ chối sửa xong quay về chờ duyệt. **Sửa lỗi**: đăng ký lại cùng kỳ từng ghi đè số liệu của đơn đã duyệt → nay trả 409 |
+| `routers/studio.py` | `DELETE /spy-ideas/{id}` — chủ ý tưởng hoặc A/M; còn bài con thì 409; xóa kèm snapshot |
+| `frontend/routes/logs.tsx` | Tab "Lịch sử đăng nhập" (admin) |
+| `frontend/routes/traffic.tsx`, `kpi.tsx`, `spy-ideas.tsx` | Nút Sửa bản ghi traffic, Sửa đăng ký KPI, Xóa spy idea |
+| `tests/test_gap4.py` | 4 test — tổng 89 pass |
+
+Còn lại đợt 4b: 14 mục ⏳ ở trên.
+
 ---
 
 ## Quy ước khi làm

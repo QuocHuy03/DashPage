@@ -29,6 +29,7 @@ from app.schemas import (
     TrafficIngestIn,
     TrafficPointOut,
     TrafficRecordIn,
+    TrafficRecordPatchIn,
     TrafficRecordOut,
 )
 from app.services import audit, traffic as traffic_svc
@@ -256,6 +257,43 @@ async def create_record(db: Db, user: RequireLeader, payload: TrafficRecordIn) -
     return TrafficRecordOut(
         **{c.name: getattr(row, c.name) for c in TrafficRecord.__table__.columns},
         recorded_by_name=user.full_name,
+    )
+
+
+@router.patch("/records/{record_id}", response_model=TrafficRecordOut)
+async def update_record(
+    db: Db, user: RequireManager, record_id: int, payload: TrafficRecordPatchIn
+) -> TrafficRecordOut:
+    """F-G-09 — sua ban ghi traffic tay (go nham so view, nham ngay...)."""
+    row = await db.get(TrafficRecord, record_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Bản ghi không tồn tại.")
+    changes = payload.model_dump(exclude_unset=True)
+    # views / recorded_on la cot NOT NULL: gui null thi bo qua, khong xoa.
+    for key in ("views", "recorded_on"):
+        if key in changes and changes[key] is None:
+            changes.pop(key)
+    before = {k: str(getattr(row, k)) for k in changes}
+    for key, value in changes.items():
+        setattr(row, key, value)
+    if row.website_id is None and row.fanpage_id is None and row.post_id is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Phải chọn website, fanpage hoặc bài viết cho bản ghi traffic.",
+        )
+    await db.flush()
+    await audit.log(
+        db, actor=user, action="traffic_record.update", entity="traffic_record", entity_id=row.id,
+        summary=f"Sửa bản ghi traffic #{row.id}",
+        payload={"before": before, "after": {k: str(getattr(row, k)) for k in changes}},
+    )
+    name = None
+    if row.recorded_by_id:
+        rec_by = await db.get(User, row.recorded_by_id)
+        name = rec_by.full_name if rec_by else None
+    return TrafficRecordOut(
+        **{c.name: getattr(row, c.name) for c in TrafficRecord.__table__.columns},
+        recorded_by_name=name,
     )
 
 

@@ -9,6 +9,7 @@ import {
   Search,
   Share2,
   ThumbsUp,
+  Trash2,
 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -34,6 +35,7 @@ import { EmptyState } from "@/components/common/empty-state"
 import { useAction } from "@/hooks/use-action"
 import { ds, type SpyIdea } from "@/lib/data-source"
 import { qk } from "@/lib/query"
+import { atLeast, useAuth } from "@/stores/auth"
 import { nc, relative } from "@/lib/format"
 
 function NewIdeaDialog() {
@@ -216,6 +218,15 @@ function NewIdeaDialog() {
 }
 
 function IdeaCard({ idea }: { idea: SpyIdea }) {
+  const me = useAuth((s) => s.user)
+  // F-G-11 — người mang ý tưởng về, hoặc quản lý. Backend kiểm lại.
+  const canDelete = !!me && (idea.captured_by_id === me.id || atLeast(me, "manager"))
+  const remove = useAction({
+    run: () => ds.deleteSpyIdea(idea.id),
+    success: "Đã xóa ý tưởng.",
+    invalidate: [["spy"]],
+  })
+
   return (
     <Card className="overflow-hidden">
       {idea.thumbnail_url ? (
@@ -274,16 +285,39 @@ function IdeaCard({ idea }: { idea: SpyIdea }) {
         </div>
         <div className="text-muted-foreground flex items-center justify-between gap-2 pt-1">
           <span>{idea.captured_at ? relative(idea.captured_at) : ""}</span>
-          {idea.source_url ? (
-            <a
-              href={idea.source_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:underline"
-            >
-              Mở bài <ExternalLink className="size-3" />
-            </a>
-          ) : null}
+          <span className="inline-flex items-center gap-2">
+            {idea.source_url ? (
+              <a
+                href={idea.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 hover:underline"
+              >
+                Mở bài <ExternalLink className="size-3" />
+              </a>
+            ) : null}
+            {canDelete ? (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="text-critical hover:text-critical size-6"
+                title={
+                  idea.children_count > 0
+                    ? "Đã có hướng khai thác con, không xóa được"
+                    : "Xóa ý tưởng"
+                }
+                disabled={idea.children_count > 0 || remove.isPending}
+                onClick={() => {
+                  if (window.confirm(`Xóa ý tưởng "${idea.title ?? idea.source_page_name}"?`)) {
+                    remove.mutate()
+                  }
+                }}
+              >
+                <Trash2 className="size-3.5" />
+                <span className="sr-only">Xóa</span>
+              </Button>
+            ) : null}
+          </span>
         </div>
       </CardContent>
     </Card>

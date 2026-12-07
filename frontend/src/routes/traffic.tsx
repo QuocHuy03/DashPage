@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ExternalLink, Info, Plus, RefreshCw, Save, Trash2 } from "lucide-react"
+import { ExternalLink, Info, Pencil, Plus, RefreshCw, Save, Trash2 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -37,26 +37,43 @@ import { date as fmtDate, n, nc, pct } from "@/lib/format"
 import { atLeast, useAuth } from "@/stores/auth"
 import type { Website } from "@/types"
 
-function RecordDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [websiteId, setWebsiteId] = useState("")
-  const [fanpageId, setFanpageId] = useState("")
-  const [slug, setSlug] = useState("")
-  const [views, setViews] = useState("0")
-  const [note, setNote] = useState("")
+/** Tạo mới, hoặc sửa khi có `record` (F-G-09). Nơi gọi đặt key theo record.id để form khởi tạo lại. */
+function RecordDialog({
+  open,
+  onClose,
+  record,
+}: {
+  open: boolean
+  onClose: () => void
+  record?: Record<string, unknown> | null
+}) {
+  const str = (v: unknown) => (v == null ? "" : String(v))
+  const [websiteId, setWebsiteId] = useState(str(record?.website_id))
+  const [fanpageId, setFanpageId] = useState(str(record?.fanpage_id))
+  const [slug, setSlug] = useState(str(record?.slug))
+  const [views, setViews] = useState(record ? str(record.views) : "0")
+  const [recordedOn, setRecordedOn] = useState(str(record?.recorded_on))
+  const [note, setNote] = useState(str(record?.note))
 
   const sites = useQuery({ queryKey: qk.websites, queryFn: ds.websites })
   const pages = useQuery({ queryKey: qk.fanpages(), queryFn: () => ds.fanpages() })
 
+  const body = () => ({
+    website_id: websiteId ? Number(websiteId) : null,
+    fanpage_id: fanpageId ? Number(fanpageId) : null,
+    slug: slug || null,
+    views: Number(views) || 0,
+    note: note || null,
+  })
   const create = useAction({
     run: () =>
-      ds.createTrafficRecord({
-        website_id: websiteId ? Number(websiteId) : null,
-        fanpage_id: fanpageId ? Number(fanpageId) : null,
-        slug: slug || null,
-        views: Number(views) || 0,
-        note: note || null,
-      }),
-    success: "Đã ghi nhận traffic.",
+      record
+        ? ds.updateTrafficRecord(Number(record.id), {
+            ...body(),
+            ...(recordedOn ? { recorded_on: recordedOn } : {}),
+          })
+        : ds.createTrafficRecord(body()),
+    success: record ? "Đã sửa bản ghi traffic." : "Đã ghi nhận traffic.",
     invalidate: [qk.trafficRecords()],
     onDone: onClose,
   })
@@ -65,7 +82,9 @@ function RecordDialog({ open, onClose }: { open: boolean; onClose: () => void })
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Ghi nhận traffic Ads thủ công</DialogTitle>
+          <DialogTitle>
+            {record ? "Sửa bản ghi traffic" : "Ghi nhận traffic Ads thủ công"}
+          </DialogTitle>
           <DialogDescription>
             Số nhập tay được giữ RIÊNG, không trộn vào bảng traffic GA4 — nếu trộn thì những link
             GA4 cũng đếm sẽ bị cộng đôi.
@@ -119,6 +138,17 @@ function RecordDialog({ open, onClose }: { open: boolean; onClose: () => void })
               />
             </div>
           </div>
+          {record ? (
+            <div className="grid gap-2">
+              <Label htmlFor="rdate">Ngày ghi nhận</Label>
+              <Input
+                id="rdate"
+                type="date"
+                value={recordedOn}
+                onChange={(e) => setRecordedOn(e.target.value)}
+              />
+            </div>
+          ) : null}
           <div className="grid gap-2">
             <Label htmlFor="rnote">Ghi chú</Label>
             <Input id="rnote" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -134,7 +164,7 @@ function RecordDialog({ open, onClose }: { open: boolean; onClose: () => void })
             onClick={() => create.mutate()}
             disabled={create.isPending || (!websiteId && !fanpageId)}
           >
-            {create.isPending ? "Đang lưu…" : "Ghi nhận"}
+            {create.isPending ? "Đang lưu…" : record ? "Lưu" : "Ghi nhận"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -387,6 +417,7 @@ export default function TrafficPage() {
   const canManage = atLeast(me, "manager")
   const [range, setRange] = useState<7 | 30 | 90>(30)
   const [recordOpen, setRecordOpen] = useState(false)
+  const [editingRecord, setEditingRecord] = useState<Record<string, unknown> | null>(null)
 
   const traffic = useQuery({ queryKey: qk.traffic(range), queryFn: () => ds.traffic(range) })
   const websites = useQuery({ queryKey: qk.websites, queryFn: ds.websites })
@@ -551,19 +582,27 @@ export default function TrafficPage() {
         meta: { label: "Thao tác", align: "right" },
         enableSorting: false,
         cell: ({ row }) => (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-critical hover:text-critical"
-            onClick={() => removeRecord.mutate(Number(row.original.id))}
-          >
-            <Trash2 className="size-3.5" />
-            <span className="sr-only">Xóa</span>
-          </Button>
+          <div className="flex justify-end gap-1">
+            {canManage ? (
+              <Button size="sm" variant="ghost" onClick={() => setEditingRecord(row.original)}>
+                <Pencil className="size-3.5" />
+                <span className="sr-only">Sửa</span>
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-critical hover:text-critical"
+              onClick={() => removeRecord.mutate(Number(row.original.id))}
+            >
+              <Trash2 className="size-3.5" />
+              <span className="sr-only">Xóa</span>
+            </Button>
+          </div>
         ),
       },
     ],
-    [removeRecord],
+    [removeRecord, canManage],
   )
 
   return (
@@ -764,6 +803,12 @@ export default function TrafficPage() {
       </Tabs>
 
       <RecordDialog open={recordOpen} onClose={() => setRecordOpen(false)} />
+      <RecordDialog
+        key={`edit-${String(editingRecord?.id ?? 0)}`}
+        open={editingRecord !== null}
+        record={editingRecord}
+        onClose={() => setEditingRecord(null)}
+      />
     </>
   )
 }

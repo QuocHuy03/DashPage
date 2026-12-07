@@ -16,6 +16,7 @@ from app.api.deps import Db, Me, client_ip
 from app.api.route import CommitRouter
 from app.core.clock import now_utc
 from app.core.security import create_access_token, hash_password, verify_password
+from app.db.session import SessionLocal
 from app.models import Team, User
 from app.schemas import LoginIn, Ok, PasswordChangeIn, TokenOut, UserOut
 from app.services import audit
@@ -27,7 +28,36 @@ BAD_CREDENTIALS = HTTPException(
 )
 
 
-async def _authenticate(db, email: str, password: str) -> User:
+FAIL_REASON = {
+    "unknown_user": "không có tài khoản",
+    "bad_password": "sai mật khẩu",
+    "disabled": "tài khoản đã khóa",
+}
+
+
+async def _log_failed(login: str, ip: str | None, reason: str, user: User | None) -> None:
+    """F-G-04 — ghi dang nhap THAT BAI.
+
+    Phai ghi bang session RIENG va commit ngay: handler se raise 401/403, va
+    session cua request bi rollback khi co loi — ghi vao do la mat log.
+    KHONG ghi mat khau, ke ca mat khau sai.
+    """
+    async with SessionLocal() as log_db:
+        await audit.log(
+            log_db,
+            actor=None,
+            action="auth.login_failed",
+            entity="user",
+            entity_id=user.id if user else None,
+            summary=f"Đăng nhập thất bại: {login[:120]} ({FAIL_REASON[reason]})",
+            payload={"login": login[:120], "reason": reason},
+            level="warning",
+            ip=ip,
+        )
+        await log_db.commit()
+
+
+async def _authenticate(db, email: str, password: str, ip: str | None = None) -> User:
     user = (
         await db.execute(select(User).where(User.email == email.strip().lower()))
     ).scalar_one_or_none()
@@ -37,8 +67,12 @@ async def _authenticate(db, email: str, password: str) -> User:
             await db.execute(select(User).where(User.username == email.strip()))
         ).scalar_one_or_none()
     if user is None or not verify_password(password, user.password_hash):
+        await _log_failed(
+            email.strip(), ip, "unknown_user" if user is None else "bad_password", user
+        )
         raise BAD_CREDENTIALS
     if not user.is_active:
+        await _log_failed(email.strip(), ip, "disabled", user)
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Tài khoản đã bị vô hiệu hóa.")
     user.last_login_at = now_utc()
     return user
@@ -71,7 +105,7 @@ async def login_form(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
 ) -> TokenOut:
     """F-01-02 — form-data chuan OAuth2, cho tool ngoai va Swagger."""
-    user = await _authenticate(db, form.username, form.password)
+    user = await _authenticate(db, form.username, form.password, client_ip(request))
     await audit.log(
         db, actor=user, action="auth.login", entity="user", entity_id=user.id,
         summary="Đăng nhập (form)", ip=client_ip(request),
@@ -85,7 +119,7 @@ async def login_form(
 @router.post("/login-json", response_model=TokenOut)
 async def login_json(db: Db, request: Request, payload: LoginIn) -> TokenOut:
     """F-01-03 — JSON, cho frontend."""
-    user = await _authenticate(db, payload.email, payload.password)
+    user = await _authenticate(db, payload.email, payload.password, client_ip(request))
     await audit.log(
         db, actor=user, action="auth.login", entity="user", entity_id=user.id,
         summary="Đăng nhập", ip=client_ip(request),

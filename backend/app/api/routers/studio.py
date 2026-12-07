@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from fastapi import BackgroundTasks, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.api.deps import Db, Me, RequireLeader, RequireManager, visible_ids
 from app.api.route import CommitRouter
 from app.core.clock import now_utc
-from app.models import AiJob, Post, SpyIdea, User, VideoJob
+from app.models import AiJob, Post, SpyIdea, SpyPostSnapshot, User, VideoJob
 from app.schemas import (
     AiJobIn,
     AiJobOut,
@@ -308,6 +308,39 @@ async def tag_idea(db: Db, user: RequireLeader, idea_id: int, payload: SpyTagIn)
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(row, k, v)
     return SpyIdeaOut(**{c.name: getattr(row, c.name) for c in SpyIdea.__table__.columns})
+
+
+@spy_router.delete("/{idea_id}", response_model=Ok)
+async def delete_idea(db: Db, user: Me, idea_id: int) -> Ok:
+    """F-G-11 — xoa y tuong. Nguoi mang ve hoac admin / manager.
+
+    Y tuong goc da co nguoi "dao sau" (bai con) thi chan: xoa goc thi bai con mat
+    nguon, va diem cua nguoi khac bi anh huong.
+    """
+    row = await db.get(SpyIdea, idea_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Ý tưởng không tồn tại.")
+    if row.captured_by_id != user.id and not at_least(user, "manager"):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, detail="Chỉ người mang ý tưởng về hoặc quản lý mới xóa được."
+        )
+    children = (
+        await db.execute(select(func.count(SpyIdea.id)).where(SpyIdea.parent_id == row.id))
+    ).scalar_one()
+    if children:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail=f"Ý tưởng này đã có {children} bài đào sâu, không xóa được.",
+        )
+    # FK CASCADE khong chay tren SQLite neu tat foreign_keys — xoa tay cho chac.
+    await db.execute(delete(SpyPostSnapshot).where(SpyPostSnapshot.spy_idea_id == row.id))
+    await audit.log(
+        db, actor=user, action="spy_idea.delete", entity="spy_idea", entity_id=row.id,
+        summary=f"Xóa ý tưởng '{(row.title or row.source_page_name)[:80]}'",
+        level="warning",
+    )
+    await db.delete(row)
+    return Ok(message="Đã xóa ý tưởng.")
 
 
 @spy_router.post("/{idea_id}/snapshot", response_model=Ok)
