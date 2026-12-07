@@ -59,6 +59,16 @@ class Settings(BaseSettings):
 
     enable_scheduler: bool = False
 
+    # --- upload anh (F-G-02) ---
+    # Thu muc luu file. Docker: mount volume vao day, khong thi mat anh khi build lai.
+    media_dir: str = str(BASE_DIR / "media")
+    # Duong dan phuc vu file — nam duoi /api de di qua proxy san co (Vite, Caddy).
+    media_url: str = "/api/media"
+    upload_max_mb: int = 10
+    # URL cong khai cua dashboard, vd https://dash.congty.vn. Bat buoc neu dang bai co
+    # anh len WordPress: anh trong bai phai la link tuyet doi tro ve day.
+    public_base_url: str = ""
+
     @property
     def cors_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

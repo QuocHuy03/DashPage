@@ -177,9 +177,13 @@ async def run_job(db: AsyncSession, job_id: int) -> AiJob:
     if job.post_id:
         post = (await db.execute(select(Post).where(Post.id == job.post_id))).scalar_one_or_none()
         if post is not None:
+            from app.services.content_html import text_word_count, to_post_html
+
             post.title = res.title or post.title
-            post.body = res.body
-            post.word_count = len(res.body.split())
+            # F-G-13: AI viet markdown -> doi sang HTML truoc khi luu, khong thi
+            # WordPress hien nguyen ky tu '#', '**'.
+            post.body = to_post_html(res.body)
+            post.word_count = text_word_count(post.body)
             post.ai_generated = True
             # Tieu de that da co -> slug theo tieu de that (F-G-01).
             from app.services.slug import refresh_post_slug

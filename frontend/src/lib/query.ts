@@ -62,6 +62,7 @@ export const qk = {
   trafficByWebsite: (days: number) => ["traffic", "by-website", days] as const,
   trafficRecords: (params?: unknown) => ["traffic", "records", params ?? {}] as const,
   trafficUnattributed: (days: number) => ["traffic", "unattributed", days] as const,
+  recentFirstComments: (fanpageId: number) => ["posts", "recent-fc", fanpageId] as const,
   revenue: (params?: unknown) => ["revenue", params ?? {}] as const,
   revenueSummary: (days: number) => ["revenue", "summary", days] as const,
 

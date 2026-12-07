@@ -30,3 +30,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# --- anh upload (MEDIA_DIR mac dinh) ---
+backend/media/

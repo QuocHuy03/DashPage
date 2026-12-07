@@ -175,6 +175,43 @@ tổng traffic các bài của họ trên GA4 (đối chiếu tay 3 người, 1 
   không trùng, lọc theo ngôn ngữ của fanpage đích.
 - Editor: dropdown "Dùng lại comment gần đây" cạnh ô first comment.
 
+### Đã làm đợt 2 (2026-12-07)
+
+| File | Việc |
+|---|---|
+| `services/content_html.py` | `clean_html` (nh3 whitelist), `markdown_to_html`, `to_post_html`, `text_word_count`, `absolutize_media` |
+| `routers/media.py` | `POST /api/upload?filename=` — body thô, kiểm magic bytes, giới hạn dung lượng (413), ghi `media_files` |
+| `main.py` | Phục vụ ảnh tĩnh tại `/api/media` (StaticFiles) |
+| `routers/posts.py` | Làm sạch / chuyển HTML khi tạo & sửa bài, đếm lại số từ; `GET /posts/recent-first-comments?fanpage_id=` |
+| `services/ai_writer.py` | Markdown AI → HTML ngay khi nhận bài (F-G-13) |
+| `services/publishing.py` | Đổi link ảnh `/api/media/...` thành tuyệt đối trước khi đẩy WordPress |
+| migration `b4e8d1a6c2f3` | Bảng `media_files`; convert body markdown của bài chưa đăng sang HTML |
+| `frontend/components/editor/rich-editor.tsx` | TinyMCE 8 bundle qua Vite (lazy), skin sáng/tối, dán/kéo ảnh tự upload, nút "Chèn nhiều ảnh" |
+| `frontend/routes/posts.tsx` | Editor thay Textarea; nút "Tải ảnh" thumbnail + xem trước; dropdown "Gần đây" cho first comment |
+| `tests/test_content.py` | XSS, markdown→HTML, upload (định dạng / rỗng / quá cỡ / chưa đăng nhập), làm sạch body, recent first comments |
+
+Khác plan:
+
+- Ảnh phục vụ ở **`/api/media`** bởi chính FastAPI, không qua Caddy `/media` — Caddy
+  đã proxy `/api/*` nên không phải sửa Caddyfile, và chạy dev (Vite proxy) cũng thấy ảnh.
+- TinyMCE được Vite **bundle** (chunk lazy ~515 KB gzip, chỉ tải khi mở form bài) thay
+  vì chép vào `public/tinymce/`.
+- Recent first comments lọc theo `fanpage_id` (backend tự suy ra ngôn ngữ của page).
+- Dialog bài viết chuyển sang **non-modal** (có lớp nền tự vẽ): Radix modal giữ focus
+  làm ô nhập trong hộp thoại của TinyMCE (chèn link, ảnh) không gõ được.
+
+Triển khai:
+
+- Đặt `PUBLIC_BASE_URL` (vd `https://dash.example.com`) — thiếu thì ảnh trong bài đẩy
+  lên WordPress là link tương đối, WP không hiển thị được.
+- docker-compose đã thêm volume `media` cho `api` (`MEDIA_DIR=/data/media`); backup
+  volume này cùng DB.
+- `alembic upgrade head` (chạy migration `b4e8d1a6c2f3`).
+
+Đã kiểm trên trình duyệt (DB thử): gõ nội dung, chèn link qua hộp thoại, dán ảnh tự
+upload, upload thumbnail, lưu bài → body HTML sạch (`<script>`, `onclick` bị bỏ, link có
+`rel="noopener noreferrer"`), số từ đúng. **Chưa kiểm**: đăng thật lên WordPress.
+
 **Xong khi**: viết bài có ảnh chèn giữa nội dung → duyệt → đăng WP → bài trên WP hiển
 thị đúng định dạng và ảnh.
 

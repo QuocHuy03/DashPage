@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react"
+import { lazy, Suspense, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import {
   CheckCircle2,
   Copy,
   Film,
+  History,
   Image,
+  ImagePlus,
   Link2,
   MoreHorizontal,
   Plus,
@@ -42,7 +44,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { PageHeader } from "@/components/common/page-header"
@@ -50,6 +51,7 @@ import { DataTable } from "@/components/common/data-table"
 import { PostStatusBadge } from "@/components/common/status-badge"
 import { useAction } from "@/hooks/use-action"
 import { POST_STATUS_LABEL } from "@/lib/labels"
+import { errMessage } from "@/lib/api"
 import { ds } from "@/lib/data-source"
 import { qk } from "@/lib/query"
 import type { DtColumn } from "@/lib/table"
@@ -58,6 +60,24 @@ import { atLeast, useAuth } from "@/stores/auth"
 import type { Post, PostStatus } from "@/types"
 
 const FB_WRAP = "https://l.facebook.com/l.php?u="
+
+/** TinyMCE ~1MB: chi tai khi mo form soan bai. */
+const RichEditor = lazy(() => import("@/components/editor/rich-editor"))
+
+/** Dem tu tren chu that cua HTML, khong dem the. */
+function wordCount(html: string): number {
+  const text = new DOMParser().parseFromString(html, "text/html").body.textContent ?? ""
+  const t = text.trim()
+  return t ? t.split(/\s+/).length : 0
+}
+
+/**
+ * Menu / hop thoai cua TinyMCE (chen link, chon kieu chu…) gan vao <body>, nam
+ * NGOAI dialog. Bam vao do khong duoc tinh la "bam ra ngoai" de dong form.
+ */
+function insideEditorUi(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest(".tox, .tox-tinymce-aux"))
+}
 
 interface EditorInitial {
   title: string
@@ -127,6 +147,28 @@ function PostForm({
 
   const pages = useQuery({ queryKey: qk.fanpages(), queryFn: () => ds.fanpages() })
   const cloaked = useQuery({ queryKey: qk.cloaked, queryFn: ds.cloakedDomains })
+  const recentFc = useQuery({
+    queryKey: qk.recentFirstComments(Number(fanpageId) || 0),
+    queryFn: () => ds.recentFirstComments(Number(fanpageId) || undefined),
+  })
+
+  const thumbInput = useRef<HTMLInputElement>(null)
+  const [thumbUploading, setThumbUploading] = useState(false)
+  const uploadThumb = async (file: File | undefined) => {
+    if (!file) return
+    setThumbUploading(true)
+    try {
+      const res = await ds.upload(file, file.name)
+      setThumb(res.url)
+      toast.success("Đã tải ảnh thumbnail.")
+    } catch (e) {
+      // Interceptor chi bao loi 5xx; 413 (qua lon) / 415 (khong phai anh) bao o day.
+      toast.error("Không tải được ảnh", { description: errMessage(e) })
+    } finally {
+      setThumbUploading(false)
+      if (thumbInput.current) thumbInput.current.value = ""
+    }
+  }
 
   const payload = () => ({
     title,
@@ -150,8 +192,20 @@ function PostForm({
   })
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+    // modal={false}: dialog modal cua Radix khoa focus trong dialog, nen o nhap cua
+    // hop thoai TinyMCE (gan vao body) khong go duoc. Nen mo tu ve ben duoi.
+    <Dialog open modal={false} onOpenChange={(o) => !o && onClose()}>
+      <div className="fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
+      <DialogContent
+        className="max-h-[92vh] overflow-y-auto sm:max-w-4xl"
+        // Khong dong form khi bam ra ngoai: mat ca bai dang viet. Dong bang nut Huy / X.
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => {
+          if (insideEditorUi(e.target) || insideEditorUi(document.activeElement)) {
+            e.preventDefault()
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{editing ? "Biên tập bài" : "Viết bài mới"}</DialogTitle>
           <DialogDescription>
@@ -174,19 +228,19 @@ function PostForm({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="pbody">
+            <Label>
               Nội dung{" "}
-              <span className="text-muted-foreground num text-xs">
-                {body.trim() ? body.trim().split(/\s+/).length : 0} từ
-              </span>
+              <span className="text-muted-foreground num text-xs">{wordCount(body)} từ</span>
             </Label>
-            <Textarea
-              id="pbody"
-              rows={10}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              className="font-mono text-xs"
-            />
+            <Suspense
+              fallback={<div className="bg-muted h-105 animate-pulse rounded-md" />}
+            >
+              <RichEditor value={body} onChange={setBody} />
+            </Suspense>
+            <p className="text-muted-foreground text-xs">
+              Dán hoặc kéo ảnh vào là tự tải lên. Nút <ImagePlus className="inline size-3" />{" "}
+              “Chèn nhiều ảnh” trên thanh công cụ chọn được nhiều ảnh một lúc.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -223,8 +277,37 @@ function PostForm({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="pthumb">Ảnh thumbnail (URL)</Label>
-            <Input id="pthumb" value={thumb} onChange={(e) => setThumb(e.target.value)} />
+            <Label htmlFor="pthumb">Ảnh thumbnail</Label>
+            <div className="flex gap-2">
+              <Input
+                id="pthumb"
+                value={thumb}
+                onChange={(e) => setThumb(e.target.value)}
+                placeholder="Dán URL hoặc bấm Tải ảnh"
+              />
+              <input
+                ref={thumbInput}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                className="hidden"
+                onChange={(e) => uploadThumb(e.target.files?.[0])}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => thumbInput.current?.click()}
+                disabled={thumbUploading}
+              >
+                <Upload className="size-4" /> {thumbUploading ? "Đang tải…" : "Tải ảnh"}
+              </Button>
+            </div>
+            {thumb ? (
+              <img
+                src={thumb}
+                alt="Thumbnail"
+                className="h-24 w-auto self-start rounded-md border object-cover"
+              />
+            ) : null}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -253,12 +336,45 @@ function PostForm({
 
           <div className="grid gap-2">
             <Label htmlFor="pfc">First comment</Label>
-            <Input
-              id="pfc"
-              value={fcText}
-              onChange={(e) => setFcText(e.target.value)}
-              placeholder="Link bài đầy đủ ở đây"
-            />
+            <div className="flex gap-2">
+              <Input
+                id="pfc"
+                value={fcText}
+                onChange={(e) => setFcText(e.target.value)}
+                placeholder="Link bài đầy đủ ở đây"
+              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!(recentFc.data ?? []).length}
+                    title="Dùng lại first comment gần đây (cùng ngôn ngữ với fanpage)"
+                  >
+                    <History className="size-4" /> Gần đây
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-72 w-80 overflow-y-auto">
+                  {(recentFc.data ?? []).map((c, i) => (
+                    <DropdownMenuItem
+                      key={i}
+                      className="flex-col items-start gap-0.5"
+                      onSelect={() => {
+                        setFcText(c.text)
+                        if (c.link) setFcLink(c.link)
+                      }}
+                    >
+                      <span className="line-clamp-2 text-sm">{c.text}</span>
+                      {c.link ? (
+                        <span className="text-muted-foreground w-full truncate text-xs">
+                          {c.link}
+                        </span>
+                      ) : null}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
             <div className="flex gap-2">
               <Input
                 value={fcLink}

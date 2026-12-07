@@ -28,7 +28,7 @@ from app.schemas import (
     PostTransitionIn,
     PostUpdate,
 )
-from app.services import audit, publishing, stats, workflow
+from app.services import audit, content_html, publishing, stats, workflow
 from app.services.rbac import at_least
 from app.services.slug import refresh_post_slug
 
@@ -168,6 +168,46 @@ async def audit_log(db: Db, user: RequireLeader, limit: int = 200) -> list[dict]
     ]
 
 
+@router.get("/recent-first-comments")
+async def recent_first_comments(
+    db: Db, user: Me, fanpage_id: int | None = None, limit: int = Query(default=20, ge=1, le=50)
+) -> list[dict]:
+    """F-G-05 — first comment gan day de dung lai, khong trung.
+
+    Co fanpage_id thi chi lay comment cua cac bai dang len fanpage CUNG ngon ngu
+    (comment tieng Anh khong dung cho page tieng Viet). Nhan vien chi thay comment
+    cua bai minh viet; leader tro len thay cua nguoi minh duoc xem.
+    """
+    q = (
+        select(Post.first_comment_text, Post.first_comment_link, Post.updated_at)
+        .where(Post.is_deleted.is_(False), Post.first_comment_text.is_not(None))
+        .order_by(Post.updated_at.desc())
+        .limit(limit * 5)
+    )
+    if fanpage_id is not None:
+        lang = (
+            await db.execute(select(Fanpage.language_id).where(Fanpage.id == fanpage_id))
+        ).scalar_one_or_none()
+        if lang is not None:
+            same_lang = select(Fanpage.id).where(Fanpage.language_id == lang)
+            q = q.where(Post.fanpage_id.in_(same_lang))
+    ids = await visible_ids(db, user)
+    if ids is not None:
+        q = q.where(Post.author_id.in_(ids))
+
+    out: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for text, link, _ in (await db.execute(q)).all():
+        key = ((text or "").strip(), (link or "").strip())
+        if not key[0] or key in seen:
+            continue
+        seen.add(key)
+        out.append({"text": key[0], "link": key[1] or None})
+        if len(out) >= limit:
+            break
+    return out
+
+
 @router.get("/{post_id}", response_model=PostDetailOut)
 async def get_post(db: Db, user: Me, post_id: int) -> PostDetailOut:
     post = await _get_post(db, post_id)
@@ -197,7 +237,8 @@ async def revisions(db: Db, user: Me, post_id: int) -> list[PostRevisionOut]:
 @router.post("", response_model=PostDetailOut, status_code=status.HTTP_201_CREATED)
 async def create_post(db: Db, user: Me, request: Request, payload: PostCreate) -> PostDetailOut:
     author_id = payload.author_id if (payload.author_id and at_least(user, "leader")) else user.id
-    body = payload.body or ""
+    # F-G-03/13: body luu HTML da loc; markdown / van ban tron duoc doi sang HTML.
+    body = content_html.to_post_html(payload.body)
     post = Post(
         title=payload.title,
         fanpage_title=payload.fanpage_title,
@@ -219,7 +260,7 @@ async def create_post(db: Db, user: Me, request: Request, payload: PostCreate) -
         first_comment_text=payload.first_comment_text,
         first_comment_link=payload.first_comment_link,
         scheduled_at=payload.scheduled_at,
-        word_count=len(body.split()),
+        word_count=content_html.text_word_count(body),
     )
     await refresh_post_slug(db, post)
     db.add(post)
@@ -253,10 +294,12 @@ async def update_post(db: Db, user: Me, post_id: int, payload: PostUpdate) -> Po
     changes = payload.model_dump(exclude_unset=True)
     # Slug do he thong sinh (F-G-01), khong nhan tu client.
     changes.pop("slug", None)
+    if "body" in changes:
+        changes["body"] = content_html.to_post_html(changes["body"])
     for k, v in changes.items():
         setattr(post, k, v)
     if "body" in changes:
-        post.word_count = len((post.body or "").split())
+        post.word_count = content_html.text_word_count(post.body)
     if changes.keys() & {"title", "fanpage_id", "author_id"}:
         await refresh_post_slug(db, post)
     # Sua bai bi tu choi -> ve nhap de gui duyet lai (F-07-20).

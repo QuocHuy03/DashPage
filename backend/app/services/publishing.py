@@ -24,6 +24,7 @@ from app.core.clock import now_utc
 from app.core.security import decrypt
 from app.models import CloakedDomain, Fanpage, Post, TokenSource, Website
 from app.services import facebook
+from app.services.content_html import absolutize_media
 
 log = logging.getLogger("dashpage.publishing")
 
@@ -84,7 +85,9 @@ async def push_to_wordpress(db: AsyncSession, post: Post) -> dict:
                 headers={"Authorization": f"Basic {auth}"},
                 json={
                     "title": post.title,
-                    "content": post.body or "",
+                    # Anh upload nam o dashboard (/api/media/..) -> phai la link tuyet
+                    # doi, WP o domain khac (F-G-02).
+                    "content": absolutize_media(post.body),
                     "excerpt": post.excerpt or "",
                     "status": "publish",
                     "slug": post.slug,

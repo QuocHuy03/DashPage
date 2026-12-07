@@ -570,6 +570,21 @@ export const ds = {
   syncGa4: () => write(() => api.post<Record<string, unknown>>("/traffic/sync-ga4")),
   trafficUnattributed: (days = 30) =>
     get<TrafficUnattributed>(`/traffic/unattributed?days=${days}`),
+
+  /* --- upload anh (F-G-02): body la file tho, khong multipart --- */
+  upload: (file: Blob, filename: string) =>
+    write(() =>
+      api.post<{ url: string; location: string; mime: string; size: number }>(
+        `/upload?filename=${encodeURIComponent(filename)}`,
+        file,
+        { headers: { "Content-Type": file.type || "application/octet-stream" }, timeout: 120_000 },
+      ),
+    ),
+  /* F-G-05 — first comment gan day, cung ngon ngu voi fanpage dich */
+  recentFirstComments: (fanpageId?: number) =>
+    get<{ text: string; link: string | null }[]>(
+      `/posts/recent-first-comments${fanpageId ? `?fanpage_id=${fanpageId}` : ""}`,
+    ),
   revenue: (params: Record<string, unknown> = {}) =>
     get<Record<string, unknown>[]>(`/traffic/revenue${qs(params)}`),
   revenueSummary: (days = 30) =>
