@@ -282,3 +282,46 @@ async def test_job_chup_page_spy_idempotent(client, monkeypatch):
             ).scalars()
         )
     assert len(rows) == 1 and rows[0].followers_count == 1200
+
+
+# ------------------------------------------------------------------ 5b quyen
+
+
+async def test_pivot_traffic_chi_leader_tro_len(client):
+    emp = await login(client, "employee@test.vn")
+    assert (await client.get("/api/traffic/by-website", headers=auth(emp))).status_code == 403
+    leader = await login(client, "promoted@test.vn")
+    assert (await client.get("/api/traffic/by-website", headers=auth(leader))).status_code == 200
+
+
+async def test_leader_sua_duoc_ban_ghi_traffic(client):
+    leader = await login(client, "promoted@test.vn")
+    rec = await client.post(
+        "/api/traffic/records",
+        headers=auth(leader),
+        json={"fanpage_id": 1, "date": "2026-12-01", "views": 10},
+    )
+    assert rec.status_code == 201, rec.text
+    rid = rec.json()["id"]
+    res = await client.patch(
+        f"/api/traffic/records/{rid}", headers=auth(leader), json={"views": 12}
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["views"] == 12
+
+
+async def test_manager_gan_nhan_su_vao_team(client):
+    mgr = await login(client, "manager@test.vn")
+    team = (
+        await client.post("/api/teams", headers=auth(mgr), json={"name": "Team Mới 5b"})
+    ).json()
+    uid = await _uid("writer2@test.vn")
+    res = await client.post(f"/api/teams/{team['id']}/members/{uid}", headers=auth(mgr))
+    assert res.status_code == 200, res.text
+    res = await client.patch(
+        f"/api/teams/{team['id']}", headers=auth(mgr), json={"name": "Team Mới 5b (đổi)"}
+    )
+    assert res.status_code == 200 and res.json()["members_count"] == 1
+
+    docs = await client.get("/api/api-keys/docs", headers=auth(mgr))
+    assert docs.status_code == 200 and len(docs.json()["examples"]) == 4

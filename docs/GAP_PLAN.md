@@ -348,14 +348,14 @@ Thứ tự: 5a (lỗi nặng) → 5b (quyền) → 5c (phần thiếu theo màn)
 
 | ID | Hiện tại | Sửa |
 |---|---|---|
-| F-04-01..03 | Manager thấy nút thêm/xóa danh mục, backend chỉ admin | Ẩn nút với manager (giữ quyền xem) |
-| F-13-25, F-13-05 | Manager thấy Chốt lương / Đã trả / Mở khóa / Tính lương / Tính lại / Sửa / Xóa; Chấm công tay / Phân tích lại | Ẩn với manager (backend chỉ admin, đúng spec) |
-| F-05-06 | E W thấy "Kiểm token", "Mở khóa của người khác" | Ẩn theo quyền / chủ khóa |
-| F-10-03 | Nút xóa bản ghi traffic hiện mọi vai trò; leader xóa được mà không sửa được | Ẩn xóa với E W; sửa mở cho L+ |
-| F-10-07, F-10-09 | Tab Pivot hiện cho E W | Ẩn tab + backend chặn RequireLeader |
-| F-03-15 | Manager không vào được tài liệu tích hợp API | Tách thành modal cURL / Python mở cho A M |
-| F-03-17 | Manager không gán được nhân sự vào team | Thao tác "Chuyển team" trong tab Teams (RequireManager) |
-| F-05-34 | Manager không quản lý được token page (màn Graph API chỉ admin) | Tab token trong modal thống kê page cho A M: thêm / xóa / kiểm |
+| ✅ F-04-01..03 | Manager thấy nút thêm/xóa danh mục, backend chỉ admin | Ẩn nút với manager (giữ quyền xem) |
+| ✅ F-13-25, F-13-05 | Manager thấy Chốt lương / Đã trả / Mở khóa / Tính lương / Tính lại / Sửa / Xóa; Chấm công tay / Phân tích lại | Ẩn với manager (backend chỉ admin, đúng spec) |
+| ✅ F-05-06 | E W thấy "Kiểm token", "Mở khóa của người khác" | Ẩn theo quyền / chủ khóa |
+| ✅ F-10-03 | Nút xóa bản ghi traffic hiện mọi vai trò; leader xóa được mà không sửa được | Ẩn xóa với E W; sửa mở cho L+ |
+| ✅ F-10-07, F-10-09 | Tab Pivot hiện cho E W | Ẩn tab + backend chặn RequireLeader |
+| ✅ F-03-15 | Manager không vào được tài liệu tích hợp API | Tách thành modal cURL / Python mở cho A M |
+| ✅ F-03-17 | Manager không gán được nhân sự vào team | Thao tác "Chuyển team" trong tab Teams (RequireManager) |
+| ✅ F-05-34 | Manager không quản lý được token page (màn Graph API chỉ admin) | Tab token trong modal thống kê page cho A M: thêm / xóa / kiểm |
 
 ### 5c — Phần còn thiếu, gom theo màn
 

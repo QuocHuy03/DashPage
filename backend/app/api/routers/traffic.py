@@ -46,7 +46,7 @@ async def series(db: Db, user: Me, days: int = Query(default=30, ge=1, le=365)) 
 @router.get("/by-website")
 async def by_website(
     db: Db,
-    user: Me,
+    user: RequireLeader,
     days: int = Query(default=30, ge=1, le=366),
     date_from: date | None = None,
     date_to: date | None = None,
@@ -275,7 +275,7 @@ async def create_record(db: Db, user: RequireLeader, payload: TrafficRecordIn) -
 
 @router.patch("/records/{record_id}", response_model=TrafficRecordOut)
 async def update_record(
-    db: Db, user: RequireManager, record_id: int, payload: TrafficRecordPatchIn
+    db: Db, user: RequireLeader, record_id: int, payload: TrafficRecordPatchIn
 ) -> TrafficRecordOut:
     """F-G-09 — sua ban ghi traffic tay (go nham so view, nham ngay...)."""
     row = await db.get(TrafficRecord, record_id)

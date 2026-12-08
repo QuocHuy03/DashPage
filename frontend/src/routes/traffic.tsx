@@ -804,6 +804,8 @@ function RevenueTab() {
 export default function TrafficPage() {
   const me = useAuth((s) => s.user)
   const canManage = atLeast(me, "manager")
+  // Ghi nhan tay: tao / sua / xoa + pivot la RequireLeader (F-10-03, F-10-07/09).
+  const canLead = atLeast(me, "leader")
   const [range, setRange] = useState<7 | 30 | 90>(30)
   const [recordOpen, setRecordOpen] = useState(false)
   const [editingRecord, setEditingRecord] = useState<Record<string, unknown> | null>(null)
@@ -984,26 +986,28 @@ export default function TrafficPage() {
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            {canManage ? (
-              <Button size="sm" variant="ghost" onClick={() => setEditingRecord(row.original)}>
-                <Pencil className="size-3.5" />
-                <span className="sr-only">Sửa</span>
-              </Button>
+            {canLead ? (
+              <>
+                <Button size="sm" variant="ghost" onClick={() => setEditingRecord(row.original)}>
+                  <Pencil className="size-3.5" />
+                  <span className="sr-only">Sửa</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-critical hover:text-critical"
+                  onClick={() => removeRecord.mutate(Number(row.original.id))}
+                >
+                  <Trash2 className="size-3.5" />
+                  <span className="sr-only">Xóa</span>
+                </Button>
+              </>
             ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-critical hover:text-critical"
-              onClick={() => removeRecord.mutate(Number(row.original.id))}
-            >
-              <Trash2 className="size-3.5" />
-              <span className="sr-only">Xóa</span>
-            </Button>
           </div>
         ),
       },
     ],
-    [removeRecord, canManage],
+    [removeRecord, canLead],
   )
 
   return (
@@ -1013,15 +1017,17 @@ export default function TrafficPage() {
         description="GA4 là con số dùng để tính lương. Số FB chỉ dùng để chẩn đoán, không dùng để trả tiền."
         feature="F-10"
         actions={
-          canManage ? (
+          canLead ? (
             <>
               <Button variant="outline" onClick={() => setRecordOpen(true)}>
                 <Plus className="size-4" /> Ghi nhận tay
               </Button>
-              <Button onClick={() => sync.mutate()} disabled={sync.isPending}>
-                <RefreshCw className="size-4" />
-                {sync.isPending ? "Đang đồng bộ…" : "Đồng bộ GA4"}
-              </Button>
+              {canManage ? (
+                <Button onClick={() => sync.mutate()} disabled={sync.isPending}>
+                  <RefreshCw className="size-4" />
+                  {sync.isPending ? "Đang đồng bộ…" : "Đồng bộ GA4"}
+                </Button>
+              ) : null}
             </>
           ) : null
         }
@@ -1061,7 +1067,7 @@ export default function TrafficPage() {
       <Tabs defaultValue="sites">
         <TabsList>
           <TabsTrigger value="sites">Theo website</TabsTrigger>
-          <TabsTrigger value="pivot">Pivot theo ngày</TabsTrigger>
+          {canLead ? <TabsTrigger value="pivot">Pivot theo ngày</TabsTrigger> : null}
           <TabsTrigger value="records">Ghi nhận tay ({(records.data ?? []).length})</TabsTrigger>
           {canManage ? <TabsTrigger value="revenue">Doanh thu</TabsTrigger> : null}
           {canManage ? (
@@ -1090,9 +1096,11 @@ export default function TrafficPage() {
           />
         </TabsContent>
 
-        <TabsContent value="pivot" className="mt-4">
-          <PivotTab />
-        </TabsContent>
+        {canLead ? (
+          <TabsContent value="pivot" className="mt-4">
+            <PivotTab />
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="records" className="mt-4">
           <RecordsTab columns={recordColumns} />

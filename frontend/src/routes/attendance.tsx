@@ -469,6 +469,12 @@ export default function AttendancePage() {
     success: (r) => String(r.message ?? "Đã phân tích lại."),
     invalidate: [qk.attendance({ period }), qk.attendanceSummary(period)],
   })
+  /* F-13-05 — phan tich lai MOT ngay cua MOT nguoi tu log tho. */
+  const reanalyzeDay = useAction({
+    run: (r: AttendanceRow) => ds.analyzeAttendance({ user_id: r.user_id, day: r.date }),
+    success: (r) => String(r.message ?? "Đã phân tích lại ngày."),
+    invalidate: [qk.attendance({ period }), qk.attendanceSummary(period)],
+  })
   const review = useAction({
     run: (args: { id: number; approve: boolean; note?: string }) =>
       ds.reviewExplanation(args.id, args.approve, args.note),
@@ -607,6 +613,16 @@ export default function AttendancePage() {
             enableHiding: false,
             cell: ({ row }) => (
               <div className="flex justify-end gap-1">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title={`Phân tích lại ngày ${fmtDate(row.original.date)}`}
+                  disabled={reanalyzeDay.isPending}
+                  onClick={() => reanalyzeDay.mutate(row.original)}
+                >
+                  <RefreshCw className="size-3.5" />
+                  <span className="sr-only">Phân tích lại ngày</span>
+                </Button>
                 <Button size="sm" variant="ghost" onClick={() => setEditing(row.original)}>
                   <Pencil className="size-3.5" />
                   <span className="sr-only">Sửa</span>
@@ -789,7 +805,8 @@ export default function AttendancePage() {
             searchPlaceholder="Tìm nhân sự…"
             pageSize={25}
             actions={
-              canManage ? (
+              // Cham cong tay + phan tich lai la RequireAdmin (F-13-05).
+              canEdit ? (
                 <>
                   <ManualAttendanceDialog />
                   <Button

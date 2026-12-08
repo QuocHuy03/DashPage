@@ -140,7 +140,16 @@ const STANDARD_SOURCE: Record<StandardHours["source"], string> = {
 }
 
 /** F-G-07 — giờ công chuẩn riêng của tháng (tháng có lễ / Tết). */
-function StandardHoursDialog({ period, locked }: { period: string; locked: boolean }) {
+function StandardHoursDialog({
+  period,
+  paid,
+  canEdit,
+}: {
+  period: string
+  paid: boolean
+  canEdit: boolean
+}) {
+  const locked = paid || !canEdit
   const [open, setOpen] = useState(false)
   const std = useQuery({
     queryKey: qk.standardHours(period),
@@ -234,7 +243,9 @@ function StandardHoursDialog({ period, locked }: { period: string; locked: boole
               disabled={locked}
             />
           </div>
-          {locked ? (
+          {!canEdit ? (
+            <p className="text-muted-foreground text-sm">Chỉ admin đổi được giờ công chuẩn.</p>
+          ) : locked ? (
             <p className="text-muted-foreground text-sm">
               Bảng lương tháng này đã trả — mở khóa về Nháp mới đổi được.
             </p>
@@ -466,7 +477,8 @@ export default function PayrollPage() {
             <Info className="size-3.5" />
             <span className="sr-only">Cách tính</span>
           </Button>
-          {data?.status !== "paid" ? (
+          {/* Moi thao tac ghi o bang luong la RequireAdmin (F-13-25). */}
+          {isAdmin && data?.status !== "paid" ? (
             <>
               <Button
                 size="sm"
@@ -484,7 +496,7 @@ export default function PayrollPage() {
               </Button>
             </>
           ) : null}
-          {data?.status === "draft" ? (
+          {isAdmin && data?.status === "draft" ? (
             <Button
               size="sm"
               variant="ghost"
@@ -532,11 +544,17 @@ export default function PayrollPage() {
               </SelectContent>
             </Select>
             {isAdmin ? <SalaryRulesDialog /> : null}
-            <StandardHoursDialog period={period} locked={run.data?.status === "paid" && run.data.id > 0} />
-            <Button onClick={() => compute.mutate()} disabled={compute.isPending}>
-              <Calculator className="size-4" />
-              {compute.isPending ? "Đang tính…" : data ? "Tính lại" : "Tính lương"}
-            </Button>
+            <StandardHoursDialog
+              period={period}
+              paid={run.data?.status === "paid" && run.data.id > 0}
+              canEdit={isAdmin}
+            />
+            {isAdmin ? (
+              <Button onClick={() => compute.mutate()} disabled={compute.isPending}>
+                <Calculator className="size-4" />
+                {compute.isPending ? "Đang tính…" : data ? "Tính lại" : "Tính lương"}
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -571,7 +589,7 @@ export default function PayrollPage() {
                     : "Còn sửa được. Chốt rồi mới chuyển sang Đã trả."}
                 </CardDescription>
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className={isAdmin ? "flex shrink-0 gap-2" : "hidden"}>
                 {data.status === "draft" ? (
                   <Button size="sm" variant="outline" onClick={() => setStatus.mutate("approved")}>
                     Chốt bảng lương
@@ -610,9 +628,15 @@ export default function PayrollPage() {
           <Calculator className="size-4" />
           <AlertTitle>Chưa có bảng lương tháng {period}</AlertTitle>
           <AlertDescription>
-            Bấm <strong>Tính lương</strong> để hệ thống lấy ngày công, traffic GA4 và số bài đã
-            duyệt rồi dựng bảng. Trước khi tính, kiểm tra bảng chấm công tháng này đã đủ chưa — lương
-            cơ bản tính theo tỷ lệ ngày công.
+            {isAdmin ? (
+              <>
+                Bấm <strong>Tính lương</strong> để hệ thống lấy ngày công, traffic GA4 và số bài đã
+                duyệt rồi dựng bảng. Trước khi tính, kiểm tra bảng chấm công tháng này đã đủ chưa —
+                lương cơ bản tính theo tỷ lệ ngày công.
+              </>
+            ) : (
+              "Admin chưa tính lương tháng này."
+            )}
           </AlertDescription>
         </Alert>
       )}

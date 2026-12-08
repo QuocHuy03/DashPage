@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,6 +23,7 @@ import { ds, type CatalogItem } from "@/lib/data-source"
 import { qk } from "@/lib/query"
 import type { DtColumn } from "@/lib/table"
 import { n } from "@/lib/format"
+import { atLeast, useAuth } from "@/stores/auth"
 
 /** Loai danh muc he thong dung. Them loai moi khong can migration. */
 const KINDS: { kind: string; label: string; hint: string }[] = [
@@ -33,19 +34,30 @@ const KINDS: { kind: string; label: string; hint: string }[] = [
   { kind: "reject_reason", label: "Lý do từ chối", hint: "Chọn nhanh khi từ chối bài." },
 ]
 
-function AddDialog({ kind }: { kind: string }) {
+/* Them moi hoac sua (F-04-01..03: sua ten / slug). Backend chi cho admin ghi. */
+function ItemDialog({ kind, item }: { kind: string; item?: CatalogItem }) {
+  const editing = item !== undefined
   const [open, setOpen] = useState(false)
-  const [name, setName] = useState("")
-  const [slug, setSlug] = useState("")
+  const [name, setName] = useState(item?.name ?? "")
+  const [slug, setSlug] = useState(item?.slug ?? "")
 
-  const create = useAction({
-    run: () => ds.createCatalogItem({ kind, name, slug: slug || null }),
-    success: "Đã thêm mục.",
+  const save = useAction({
+    run: () =>
+      editing
+        ? ds.updateCatalogItem(item.id, {
+            kind,
+            name: name.trim(),
+            ...(slug.trim() ? { slug: slug.trim() } : {}),
+          })
+        : ds.createCatalogItem({ kind, name: name.trim(), slug: slug.trim() || null }),
+    success: editing ? "Đã lưu mục." : "Đã thêm mục.",
     invalidate: [qk.catalog(), qk.catalogKinds],
     onDone: () => {
       setOpen(false)
-      setName("")
-      setSlug("")
+      if (!editing) {
+        setName("")
+        setSlug("")
+      }
     },
   })
 
@@ -54,13 +66,21 @@ function AddDialog({ kind }: { kind: string }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
-          <Plus className="size-4" /> Thêm {label.toLowerCase()}
-        </Button>
+        {editing ? (
+          <Button size="sm" variant="ghost" aria-label={`Sửa ${item.name}`}>
+            <Pencil className="size-3.5" />
+          </Button>
+        ) : (
+          <Button>
+            <Plus className="size-4" /> Thêm {label.toLowerCase()}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Thêm {label.toLowerCase()}</DialogTitle>
+          <DialogTitle>
+            {editing ? "Sửa" : "Thêm"} {label.toLowerCase()}
+          </DialogTitle>
           <DialogDescription>
             Để trống slug thì hệ thống tự sinh từ tên (bỏ dấu, nối bằng gạch ngang).
           </DialogDescription>
@@ -84,8 +104,8 @@ function AddDialog({ kind }: { kind: string }) {
           <Button variant="outline" onClick={() => setOpen(false)}>
             Hủy
           </Button>
-          <Button onClick={() => create.mutate()} disabled={!name.trim() || create.isPending}>
-            {create.isPending ? "Đang lưu…" : "Thêm"}
+          <Button onClick={() => save.mutate()} disabled={!name.trim() || save.isPending}>
+            {save.isPending ? "Đang lưu…" : editing ? "Lưu" : "Thêm"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -94,6 +114,8 @@ function AddDialog({ kind }: { kind: string }) {
 }
 
 function CatalogTable({ kind }: { kind: string }) {
+  // Manager xem duoc danh muc, nhung moi thao tac ghi la RequireAdmin.
+  const isAdmin = atLeast(useAuth((s) => s.user), "admin")
   const items = useQuery({
     queryKey: qk.catalog({ kind, all: true }),
     queryFn: () => ds.catalog({ kind, include_inactive: true }),
@@ -140,6 +162,7 @@ function CatalogTable({ kind }: { kind: string }) {
       cell: ({ row }) => (
         <Switch
           checked={row.original.is_active}
+          disabled={!isAdmin}
           onCheckedChange={() => toggle.mutate(row.original)}
           aria-label={`Bật/tắt ${row.original.name}`}
         />
@@ -150,17 +173,21 @@ function CatalogTable({ kind }: { kind: string }) {
       header: "",
       meta: { label: "Thao tác", align: "right" },
       enableSorting: false,
-      cell: ({ row }) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-critical hover:text-critical"
-          onClick={() => remove.mutate(row.original.id)}
-        >
-          <Trash2 className="size-3.5" />
-          <span className="sr-only">Xóa</span>
-        </Button>
-      ),
+      cell: ({ row }) =>
+        isAdmin ? (
+          <div className="flex justify-end gap-1">
+            <ItemDialog kind={kind} item={row.original} />
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-critical hover:text-critical"
+              onClick={() => remove.mutate(row.original.id)}
+            >
+              <Trash2 className="size-3.5" />
+              <span className="sr-only">Xóa</span>
+            </Button>
+          </div>
+        ) : null,
     },
   ]
 
@@ -171,7 +198,7 @@ function CatalogTable({ kind }: { kind: string }) {
       loading={items.isLoading}
       searchPlaceholder="Tìm trong danh mục…"
       pageSize={25}
-      actions={<AddDialog kind={kind} />}
+      actions={isAdmin ? <ItemDialog kind={kind} /> : null}
       emptyTitle="Danh mục này còn trống"
       emptyDescription="Thêm mục đầu tiên để fanpage và website có thứ để chọn."
     />

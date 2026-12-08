@@ -5,13 +5,13 @@ Chi tiết nghiệp vụ, schema, công thức → [PLAN.md](PLAN.md).
 Frontend đã dựng, stack & quy ước UI → [UI.md](UI.md).
 Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 
-> ## ✅ Đã build: 194/246 chức năng (+13/13 mục module G)
+> ## ✅ Đã build: 206/246 chức năng (+13/13 mục module G)
 >
-> Backend 105 test pass. Frontend 19/19 màn PASS smoke test
+> Backend 108 test pass. Frontend 19/19 màn PASS smoke test
 > trên dữ liệu thật từ backend — **không còn lớp mock trong mã nguồn**. Smoke test
 > xanh cả trên DB có dữ liệu lẫn DB vừa khởi tạo rỗng. 71/71 thao tác ghi gọi được thật.
 >
-> **52 mục còn lại** được đánh dấu ⏳ kèm lý do ngay tại dòng của nó. 7 mục cần credential
+> **40 mục còn lại** được đánh dấu ⏳ kèm lý do ngay tại dòng của nó. 7 mục cần credential
 > thật (Meta, SMTP) hoặc engine render video / scraper; số còn lại sửa trong **đợt 5** —
 > xem [GAP_PLAN.md](GAP_PLAN.md) (rà soát 08/12/2026).
 >
@@ -115,9 +115,9 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-03-12 | Xem API Key (ẩn mặc định, nút "Hiện API Key") + nút Sao chép | A |
 | ☑ | F-03-13 | Cấp lại API Key, có cảnh báo "key hiện tại sẽ mất hiệu lực" | A |
 | ☑ | F-03-14 | Thu hồi API Key | A |
-| ☐ | F-03-15 | Modal tài liệu kết nối cho hệ thống ngoài — tab cURL + tab Python, 4 ví dụ sẵn — ⏳ *đợt 5b: manager không vào được; chưa là modal cURL/Python* | A M |
-| ☐ | F-03-16 | CRUD Teams — ⏳ *đợt 5c: chưa sửa được team (tên, leader)* | A M |
-| ☐ | F-03-17 | Gán nhân sự vào team — ⏳ *đợt 5b: manager không gán được nhân sự vào team* | A M |
+| ☑ | F-03-15 | Modal tài liệu kết nối cho hệ thống ngoài — tab cURL + tab Python, 4 ví dụ sẵn | A M |
+| ☑ | F-03-16 | CRUD Teams | A M |
+| ☑ | F-03-17 | Gán nhân sự vào team | A M |
 ---
 
 # MODULE 4 — Danh mục & Settings · Phase 1
@@ -126,9 +126,9 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 
 | ☐ | ID | Chức năng | Ai dùng |
 |---|---|---|---|
-| ☐ | F-04-01 | CRUD Chủ đề (Categories) — tên + slug — ⏳ *đợt 5b/5c: manager thấy nút nhưng backend chỉ admin; chưa sửa được tên/slug* | A |
-| ☐ | F-04-02 | CRUD Ngôn ngữ (Languages) — mã + tên — ⏳ *đợt 5b/5c: như F-04-01* | A |
-| ☐ | F-04-03 | CRUD Quốc gia (Countries) — mã + tên — ⏳ *đợt 5b/5c: như F-04-01* | A |
+| ☑ | F-04-01 | CRUD Chủ đề (Categories) — tên + slug | A |
+| ☑ | F-04-02 | CRUD Ngôn ngữ (Languages) — mã + tên | A |
+| ☑ | F-04-03 | CRUD Quốc gia (Countries) — mã + tên | A |
 | ☑ | F-04-04 | Chặn xóa danh mục đang được fanpage/website tham chiếu | SYS |
 
 ### Cấu hình
@@ -215,7 +215,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-05-31 | Tab 5.2 báo cáo traffic theo page, filter tháng/năm, so sánh kỳ | tất cả |
 | ☑ | F-05-32 | Tab 5.5 tổng quan page **bị đình chỉ** theo 3 chiều quốc gia / ngôn ngữ / chủ đề | A M L |
 | ☑ | F-05-33 | Modal thống kê page — 3 sub-tab: Nhân sự & Domain bọc · Quản lý Access Tokens · Biểu đồ | A M L |
-| ☐ | F-05-34 | CRUD nhiều token/page, check từng token — ⏳ *đợt 5b: manager không quản lý được token page* | A M |
+| ☑ | F-05-34 | CRUD nhiều token/page, check từng token | A M |
 | ☑ | F-05-35 | Gán / gỡ nhân sự trực tiếp từ modal thống kê page | A M L |
 
 ---
@@ -326,7 +326,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 |---|---|---|---|
 | ☑ | F-10-01 | 3 stat card: Tổng views · Số link/bài · Views TB/link | tất cả |
 | ☑ | F-10-02 | Filter: khoảng thời gian (6 preset + tùy chọn) · fanpage · chủ đề · quốc gia & ngôn ngữ | tất cả |
-| ☐ | F-10-03 | Bảng 9 cột: Domain/Slug · Fanpage · Chủ đề · Geo/Lang · Views · Người đăng · Ghi chú · Thời gian · Sửa/Xóa — ⏳ *đợt 5b: nút xóa hiện cho mọi vai trò; leader xóa được mà không sửa được* | tất cả |
+| ☑ | F-10-03 | Bảng 9 cột: Domain/Slug · Fanpage · Chủ đề · Geo/Lang · Views · Người đăng · Ghi chú · Thời gian · Sửa/Xóa | tất cả |
 | ☑ | F-10-04 | Ghi nhận traffic thủ công (modal "Ghi Nhận Traffic Ads Mới") | A M |
 | ☑ | F-10-05 | Nút "Đồng bộ GA4" thủ công | A M |
 | ☑ | F-10-06 | Empty state có hướng dẫn, không để trắng | tất cả |
@@ -335,9 +335,9 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 
 | ☐ | ID | Chức năng | Ai dùng |
 |---|---|---|---|
-| ☐ | F-10-07 | Bảng pivot domain × ngày → views — ⏳ *đợt 5b: tab Pivot hiện cho E W* | A M L |
+| ☑ | F-10-07 | Bảng pivot domain × ngày → views | A M L |
 | ☑ | F-10-08 | Filter: số ngày · Từ/Đến · nhà quảng cáo · quốc gia | A M L |
-| ☐ | F-10-09 | Chặn quyền → "Không Có Quyền Truy Cập" — ⏳ *đợt 5b: E W không bị chặn ở Pivot* | SYS |
+| ☑ | F-10-09 | Chặn quyền → "Không Có Quyền Truy Cập" | SYS |
 ### Tab 10.3 — Doanh thu
 
 | ☐ | ID | Chức năng | Ai dùng |
@@ -400,7 +400,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-13-02 | 2 sub-view: Tổng hợp nhân sự / Chi tiết từng ngày | A M |
 | ☐ | F-13-03 | Bảng 10 cột: ngày · mã NV · nhân sự · giờ vào · giờ ra · tổng giờ · đi trễ · về sớm · trạng thái · thao tác — ⏳ *đợt 5c: thiếu cột Mã NV + Về sớm* | A M |
 | ☑ | F-13-04 | Tạo bản ghi chấm công thủ công | A |
-| ☐ | F-13-05 | Nút "Phân tích lại ngày X" cho từng dòng — ⏳ *đợt 5b/5c: chưa có nút phân tích lại 1 ngày; nút hiện cho manager nhưng backend chỉ admin* | A |
+| ☑ | F-13-05 | Nút "Phân tích lại ngày X" cho từng dòng | A |
 | ☑ | F-13-06 | Nút "Đồng bộ Lương Tháng" — giữ nguyên lương cơ bản đã set | A |
 
 ### Tab 13.2 — Nhật ký quẹt thẻ
@@ -434,7 +434,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-13-22 | **Lương CB theo tỷ lệ giờ**: đủ giờ chuẩn → 100% HĐ, thiếu giờ → trừ theo tỷ lệ | SYS |
 | ☑ | F-13-23 | **Lương traffic = views × hệ số** (hệ số VNĐ/view riêng từng nhân sự) | SYS |
 | ☑ | F-13-24 | Tự tính phạt đi trễ `50.000đ × số lần trễ` | SYS |
-| ☐ | F-13-25 | Thực nhận realtime = `CB + vị trí + thưởng + traffic − phạt − ứng + hỗ trợ`; 3 trạng thái Draft/Approved/Paid — ⏳ *đợt 5b: nút chốt/trả lương hiện cho manager nhưng backend chỉ admin* | A M |
+| ☑ | F-13-25 | Thực nhận realtime = `CB + vị trí + thưởng + traffic − phạt − ứng + hỗ trợ`; 3 trạng thái Draft/Approved/Paid | A M |
 ---
 
 # MODULE 14 — Spy Ideas · Phase 6
