@@ -130,6 +130,17 @@ async def visible_ids(db: AsyncSession, user: User) -> list[int] | None:
     return [user.id]
 
 
+async def ensure_visible(db: AsyncSession, user: User, user_id: int) -> None:
+    """403 neu user_id nam ngoai pham vi duoc xem cua user.
+
+    Dung cho moi endpoint nhan user_id tu client: loc theo user_id ma bo qua
+    visible_ids la nhan vien doc duoc du lieu cua bat ky ai chi bang cach doi so.
+    """
+    ids = await visible_ids(db, user)
+    if ids is not None and user_id not in ids:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Không được xem dữ liệu của người này.")
+
+
 def client_ip(request: Request) -> str | None:
     fwd = request.headers.get("x-forwarded-for")
     if fwd:

@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import BackgroundTasks, HTTPException, Query, status
 from sqlalchemy import func, select
 
-from app.api.deps import Db, Me, RequireAdmin, RequireManager, visible_ids
+from app.api.deps import Db, Me, RequireAdmin, RequireManager, ensure_visible, visible_ids
 from app.api.route import CommitRouter
 from app.core.clock import now_utc, parse_period, period_of, today_local
 from app.models import (
@@ -81,6 +81,8 @@ async def list_attendance(
         .order_by(Attendance.date.desc(), User.full_name)
     )
     if user_id:
+        # Loc theo nguoi cu the van phai nam trong pham vi duoc xem.
+        await ensure_visible(db, user, user_id)
         q = q.where(Attendance.user_id == user_id)
     elif ids is not None:
         q = q.where(Attendance.user_id.in_(ids))

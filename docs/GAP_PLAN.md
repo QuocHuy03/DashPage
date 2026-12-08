@@ -318,6 +318,85 @@ Test: `tests/test_gap4b.py` (6 test) — tổng 95 pass.
 
 ---
 
+## Đợt 5 — Sửa sau đợt rà soát 08/12/2026
+
+Rà lại 259 dòng ☑ của FEATURES.md với code thật (backend + màn hình + quyền theo
+vai trò). Kết quả: ~56 dòng tick nhưng chưa đạt — có API mà không màn nào gọi, nút
+hiện cho vai trò không có quyền, hoặc làm thiếu một phần. Các dòng đó đã được bỏ
+tick, ghi chú `⏳ *đợt 5…*` ngay tại dòng. Xong mục nào tick lại mục đó.
+
+Thứ tự: 5a (lỗi nặng) → 5b (quyền) → 5c (phần thiếu theo màn) → 5d (tài liệu).
+
+### 5a — Lỗi nặng
+
+| # | ID | Việc | Ghi chú |
+|---|---|---|---|
+| ✅ 1 | bảo mật | `GET /attendance?user_id=` bỏ qua `visible_ids` → ai cũng đọc được chấm công người khác | Chặn 403 nếu `user_id` ngoài phạm vi xem. Rà luôn các router khác có cùng mẫu `if user_id: … elif ids` |
+| ✅ 2 | F-05-19, F-05-20, F-05-29 | Tab **"Yêu cầu"** ở /fanpages: danh sách yêu cầu đổi trạng thái, Duyệt / Từ chối (bắt buộc lý do) cho L+; người gửi xem được yêu cầu của mình | Link hàng đợi `/fanpages?tab=requests` phải mở đúng tab |
+| ✅ 3 | F-05-21..26 | Modal **"Xin đổi chỉ tiêu"** (E W) — từ menu dòng "Cập nhật số bài" và dashboard; duyệt trong cùng tab "Yêu cầu"; hàng đợi đếm cả yêu cầu chỉ tiêu | 4 validation ở `gates.py` đã có |
+| 4 | F-11-10 | Nút Xuất CSV tải bằng request có token (blob) thay cho link trần đang trả 401; thêm bảng báo cáo HR trên màn | |
+| ✅ 5 | F-14-01/02/05/06/07, F-G-11 | Mở Spy Ideas cho mọi vai trò (nav đang chỉ A M L) | Backend vốn cho `Me` |
+| 6 | F-13-25 | Màn **quy tắc lương** (salary rules: thưởng đạt chỉ tiêu, phạt trễ, giờ/ngày) — thiếu thì thưởng tự động luôn = 0 | Dialog trong /luong |
+| 7 | F-07-16, F-07-21 | Form bài + AI Writer chọn **website** (mặc định theo website của fanpage) để đẩy WordPress | Cần WordPress thật để kiểm cuối |
+| 8 | (phụ) | **Xóa bài** + **lịch sử sửa bài** (revisions) trong menu bài viết | Backend có sẵn |
+| 9 | (phụ) | **Chuông thông báo trong app**: tạo thông báo khi yêu cầu/bài/KPI/đơn được duyệt hoặc từ chối; chuông ở header có số chưa đọc, "Đánh dấu đã đọc" | `notify_user()` hiện không ai gọi |
+| 10 | F-5B-13 | Job ghi `spy_page_snapshots` (fan_count/followers của page spy) | Cần tài khoản Facebook để kiểm cuối |
+| ✅ 11 | F-14-08 | Dialog gắn tag `core_emotion` / `click_trigger` cho spy idea (L+) | |
+| 12 | F-X3-03, F-02-14 | Màn log phân phối bài (A M) + khối "Hoạt động gần nhất" dùng log phân phối | |
+
+### 5b — Quyền: nút hiện mà bấm bị 403, hoặc vai trò được giao mà không vào được
+
+| ID | Hiện tại | Sửa |
+|---|---|---|
+| F-04-01..03 | Manager thấy nút thêm/xóa danh mục, backend chỉ admin | Ẩn nút với manager (giữ quyền xem) |
+| F-13-25, F-13-05 | Manager thấy Chốt lương / Đã trả / Mở khóa / Tính lương / Tính lại / Sửa / Xóa; Chấm công tay / Phân tích lại | Ẩn với manager (backend chỉ admin, đúng spec) |
+| F-05-06 | E W thấy "Kiểm token", "Mở khóa của người khác" | Ẩn theo quyền / chủ khóa |
+| F-10-03 | Nút xóa bản ghi traffic hiện mọi vai trò; leader xóa được mà không sửa được | Ẩn xóa với E W; sửa mở cho L+ |
+| F-10-07, F-10-09 | Tab Pivot hiện cho E W | Ẩn tab + backend chặn RequireLeader |
+| F-03-15 | Manager không vào được tài liệu tích hợp API | Tách thành modal cURL / Python mở cho A M |
+| F-03-17 | Manager không gán được nhân sự vào team | Thao tác "Chuyển team" trong tab Teams (RequireManager) |
+| F-05-34 | Manager không quản lý được token page (màn Graph API chỉ admin) | Tab token trong modal thống kê page cho A M: thêm / xóa / kiểm |
+
+### 5c — Phần còn thiếu, gom theo màn
+
+| Màn | ID | Việc |
+|---|---|---|
+| Dashboard | F-01-04, F-02-05, F-02-09 | Hiện "lương cơ bản nếu đạt" (desired_base_salary của đơn KPI); nút "Đăng ký KPI ngay" theo `kpi_status`; `/auth/me` kèm danh sách page |
+| Nhân sự | F-03-03, F-03-16, F-13-18 | Form tạo có username + bật/tắt duyệt bài; sửa team (tên, leader); hạn mức phép năm + quota giải trình riêng từng người |
+| Danh mục | F-04-01..03 | Sửa tên / slug mục danh mục |
+| Fanpages | F-05-05, F-05-10, F-05-15, F-05-30 | Form có chủ đề / quốc gia / ngôn ngữ / engagement; cột trạng thái khóa 3 giá trị; kiểm chặn trước ở UI; sửa map nhãn lịch sử cầm page (paused/restricted/deleted) |
+| Websites | F-06-02, F-06-06 | Form có chủ đề + ngôn ngữ; chọn nhiều fanpage liên kết |
+| Bài viết | F-07-01, F-07-05, F-07-15, F-07-18, F-07-20 | Tìm cả nội dung (gửi `search` lên API); phân trang có số trang + "Hiển thị X–Y / N"; nút copy first comment trong editor; tôn trọng `scheduled_at` khi đăng + thông báo "Đã hẹn giờ…"; "Phê duyệt & Xuất bản", lý do từ chối bằng dialog |
+| AI Writer | F-08-01, F-08-04 | Thêm domain bọc, hẹn giờ, thumbnail, link first comment; badge "Đang viết…" + poll ở danh sách bài |
+| Auto Video | F-09-05, F-09-08 | Zoom + font; nút copy link video |
+| Báo cáo | F-11-06, F-11-08, F-11-09 | Drill-down nhân sự → fanpage; báo cáo team có stat card + reach; khoảng ngày tùy chọn |
+| KPI | F-12-06, F-12-07, F-12-10 | 4 stat từ `/kpi/registrations/stats`; lọc trạng thái + team; lý do từ chối chọn nhanh; admin mở lại đơn đã duyệt |
+| Chấm công | F-13-03, F-13-05, F-13-08, F-13-20 | Cột Mã NV + Về sớm; nút "Phân tích lại ngày"; log thô có created_at; lọc đơn theo trạng thái + loại + đặt lại |
+| Lương | F-13-21 | Cột "Hỗ trợ" (đủ 13 cột) |
+| Spy Ideas | F-14-02, F-14-06 | Thẻ hiện ngôn ngữ, tác giả, giờ đăng FB; form nhập tay đủ thumbnail / chủ đề / quốc gia / ngôn ngữ / giờ đăng |
+| Telegram | F-X1-06 | Công tắc riêng cho thông báo "yêu cầu mới" (đang dùng chung công tắc báo cáo 8h) |
+
+F-03-12 ("Hiện API key"): **giữ thiết kế hiện tại** — key chỉ hiện một lần lúc tạo, DB chỉ lưu hash.
+Sửa câu chữ ở FEATURES.md thay vì sửa code.
+
+### 5d — Tài liệu & kiểm cuối
+
+- Tick lại từng dòng khi xong cả BE + màn + quyền + test.
+- Smoke test 19 màn với **cả admin lẫn nhân viên** (đợt trước chỉ chạy admin — vì thế mới lọt lỗi quyền).
+- Thêm test quyền: mỗi endpoint mới có ít nhất 1 test vai trò bị chặn.
+
+### Cần tài khoản thật để kiểm cuối (code có, chưa chạy thật)
+
+- **Facebook / Meta**: đăng bài + first comment (F-07-13/17/18, F-X2-04); check token `debug_token`
+  (F-5B-11, F-X2-03); harvest `/me/accounts` (F-5B-03); System User token (F-5B-04); claim page vào BM
+  + throttle (F-5B-06/07); permission heartbeat (F-5B-08, F-X2-10); `page_status` (F-5B-09); snapshot
+  page (F-X2-08, F-5B-13); rate limit header (F-5B-12); velocity spy (F-5B-14). Còn ⏳: probe_meta
+  (F-5B-01), rotate SU token (F-5B-05, F-X2-09), webhook business_integrity (F-5B-10), scrape Pioneer (F-14-04).
+- **GA4**: đồng bộ GA4 + kéo theo `pagePath` (F-10-05, F-X2-01, F-G-01).
+- **WordPress**: đẩy bài (F-07-16/21). **SMTP**: email kích hoạt (F-03-04).
+
+---
+
 ## Quy ước khi làm
 
 - Mỗi mục 1 commit, message bắt đầu bằng ID (`F-G-01: ...`).

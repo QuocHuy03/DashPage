@@ -25,6 +25,7 @@ import { QueuePanel } from "@/components/common/queue-panel"
 import { TrafficChart } from "@/components/charts/traffic-chart"
 import { TeamBarChart } from "@/components/charts/team-bar-chart"
 import { TableSkeleton } from "@/components/common/loading"
+import { LimitRequestDialog } from "@/components/fanpages/requests-tab"
 import { useQueues } from "@/hooks/use-queues"
 import { KPI_STATUS_LABEL } from "@/lib/labels"
 import { ds } from "@/lib/data-source"
@@ -38,6 +39,7 @@ import { atLeast, useAuth } from "@/stores/auth"
  */
 function MyDashboard() {
   const me = useQuery({ queryKey: qk.dashboard("me"), queryFn: ds.myDashboard })
+  const [limitOpen, setLimitOpen] = useState(false)
   const d = me.data
 
   if (me.isLoading) return <TableSkeleton rows={6} />
@@ -59,6 +61,7 @@ function MyDashboard() {
 
   return (
     <div className="space-y-4">
+      <LimitRequestDialog open={limitOpen} onClose={() => setLimitOpen(false)} />
       {done ? (
         <Alert className="border-good/40 bg-good/5">
           <CheckCircle2 className="text-good size-4" />
@@ -145,9 +148,14 @@ function MyDashboard() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Chi tiết từng fanpage</CardTitle>
-          <CardDescription>Chỉ tiêu bài/ngày riêng của từng page · số bài đã đăng hôm nay, tuần này, tháng này.</CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+          <div className="space-y-1.5">
+            <CardTitle className="text-base">Chi tiết từng fanpage</CardTitle>
+            <CardDescription>Chỉ tiêu bài/ngày riêng của từng page · số bài đã đăng hôm nay, tuần này, tháng này.</CardDescription>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setLimitOpen(true)}>
+            Xin đổi chỉ tiêu
+          </Button>
         </CardHeader>
         <CardContent className="overflow-x-auto px-0 pb-0">
           <table className="w-full text-sm">

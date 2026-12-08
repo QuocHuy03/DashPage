@@ -203,6 +203,7 @@ export type QueueKind =
   | "lock_stale"
   | "site_down"
   | "status_request"
+  | "limit_request"
   | "explanation"
 
 export interface QueueItem {

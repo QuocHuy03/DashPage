@@ -809,6 +809,7 @@ class QueueItemOut(BaseModel):
         "lock_stale",
         "site_down",
         "status_request",
+        "limit_request",
         "explanation",
     ]
     label: str

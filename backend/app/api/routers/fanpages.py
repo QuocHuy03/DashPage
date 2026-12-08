@@ -10,7 +10,15 @@ from fastapi import BackgroundTasks, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 
-from app.api.deps import Db, Me, RequireLeader, RequireManager, client_ip, visible_ids
+from app.api.deps import (
+    Db,
+    Me,
+    RequireLeader,
+    RequireManager,
+    client_ip,
+    ensure_visible,
+    visible_ids,
+)
 from app.api.route import CommitRouter
 from app.core.clock import now_utc, period_of
 from app.models import (
@@ -441,6 +449,7 @@ async def remove_holder(
 
 @router.get("/holdings/of/{user_id}", response_model=list[HoldingOut])
 async def user_holdings(db: Db, user: RequireLeader, user_id: int) -> list[HoldingOut]:
+    await ensure_visible(db, user, user_id)
     return [HoldingOut(**h) for h in await holdings.list_holdings(db, user_id)]
 
 
@@ -494,8 +503,10 @@ async def list_status_requests(
     )
     if status_filter:
         q = q.where(StatusRequest.status == status_filter)
-    if not at_least(user, "leader"):
-        q = q.where(StatusRequest.requested_by_id == user.id)
+    # Nhan vien: chi yeu cau cua minh. Leader: nguoi trong team. A/M: tat ca.
+    ids = await visible_ids(db, user)
+    if ids is not None:
+        q = q.where(StatusRequest.requested_by_id.in_(ids))
     rows = (await db.execute(q)).all()
     return [
         StatusRequestOut(
@@ -570,6 +581,9 @@ async def review_status_request(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Yêu cầu không tồn tại.")
     if row.status != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Yêu cầu đã được xử lý.")
+    await ensure_visible(db, user, row.requested_by_id)
+    if row.requested_by_id == user.id and not at_least(user, "manager"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Không tự duyệt yêu cầu của mình.")
 
     page = await _get_page(db, row.fanpage_id)
     row.reviewed_by_id = user.id
@@ -626,8 +640,9 @@ async def list_limit_requests(
     q = select(LimitRequest).order_by(LimitRequest.id.desc())
     if status_filter:
         q = q.where(LimitRequest.status == status_filter)
-    if not at_least(user, "leader"):
-        q = q.where(LimitRequest.requested_by_id == user.id)
+    ids = await visible_ids(db, user)
+    if ids is not None:
+        q = q.where(LimitRequest.requested_by_id.in_(ids))
     rows = list((await db.execute(q)).scalars())
     names = {
         uid: name
@@ -744,6 +759,9 @@ async def review_limit_request(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Yêu cầu không tồn tại.")
     if row.status != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Yêu cầu đã được xử lý.")
+    await ensure_visible(db, user, row.requested_by_id)
+    if row.requested_by_id == user.id and not at_least(user, "manager"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Không tự duyệt yêu cầu của mình.")
 
     row.reviewed_by_id = user.id
     row.reviewed_at = now_utc()

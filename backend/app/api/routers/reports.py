@@ -9,7 +9,7 @@ from datetime import timedelta
 from fastapi import Query, Response
 from sqlalchemy import func, select
 
-from app.api.deps import Db, Me, RequireLeader, RequireManager, visible_ids
+from app.api.deps import Db, Me, RequireLeader, RequireManager, ensure_visible, visible_ids
 from app.api.route import CommitRouter
 from app.core.clock import days_ago, period_of, today_local
 from app.models import Attendance, PageHolding, Post, Team, User, UserTrafficDaily
@@ -91,6 +91,7 @@ async def user_pages(db: Db, user: RequireLeader, user_id: int) -> list[dict]:
     """F-11-06 — drill-down tu nhan su xuong tung fanpage."""
     from app.services import holdings
 
+    await ensure_visible(db, user, user_id)
     return await holdings.list_holdings(db, user_id)
 
 
