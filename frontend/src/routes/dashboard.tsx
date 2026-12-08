@@ -215,7 +215,9 @@ function SystemDashboard() {
   const fanpages = useQuery({ queryKey: qk.fanpages(), queryFn: () => ds.fanpages() })
   const teams = useQuery({ queryKey: qk.teams, queryFn: ds.teams })
   const board = useQuery({ queryKey: qk.leaderboard(), queryFn: () => ds.leaderboard() })
-  const logs = useQuery({ queryKey: qk.logs({ limit: 8 }), queryFn: () => ds.logs({ limit: 8 }) })
+  /* F-02-14 — "Hoat dong gan nhat" la log PHAN PHOI BAI (leader goi duoc),
+     khong phai log he thong (chi admin) — leader truoc day an 403 o khoi nay. */
+  const logs = useQuery({ queryKey: qk.postLogs(8), queryFn: () => ds.postLogs(8) })
 
   const o = overview.data
   const topPages = useMemo(
@@ -361,7 +363,7 @@ function SystemDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Hoạt động gần nhất</CardTitle>
-            <CardDescription>Ai vừa làm gì trong hệ thống.</CardDescription>
+            <CardDescription>Phân phối bài: ai vừa viết, gửi duyệt, duyệt, đăng bài nào.</CardDescription>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             <ul className="divide-y border-t text-sm">
@@ -379,7 +381,7 @@ function SystemDashboard() {
           </CardContent>
           <CardContent className="pt-3">
             <Button asChild variant="outline" size="sm" className="w-full">
-              <Link to="/log">Xem toàn bộ log</Link>
+              <Link to="/bai-viet?log=1">Xem toàn bộ log phân phối</Link>
             </Button>
           </CardContent>
         </Card>

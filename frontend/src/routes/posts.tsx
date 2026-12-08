@@ -13,6 +13,7 @@ import {
   Plus,
   Send,
   ShieldAlert,
+  Trash2,
   Upload,
   XCircle,
 } from "lucide-react"
@@ -55,7 +56,7 @@ import { errMessage } from "@/lib/api"
 import { ds } from "@/lib/data-source"
 import { qk } from "@/lib/query"
 import type { DtColumn } from "@/lib/table"
-import { date, n, nc, relative } from "@/lib/format"
+import { date, dateTime, n, nc, relative } from "@/lib/format"
 import { atLeast, useAuth } from "@/stores/auth"
 import type { Post, PostStatus } from "@/types"
 
@@ -156,6 +157,7 @@ interface EditorInitial {
   body: string
   thumb: string
   fanpageId: string
+  websiteId: string
   cloakedId: string
   publishType: string
   scheduledAt: string
@@ -169,6 +171,7 @@ const EMPTY_INITIAL: EditorInitial = {
   body: "",
   thumb: "",
   fanpageId: "",
+  websiteId: "",
   cloakedId: "",
   publishType: "auto",
   scheduledAt: "",
@@ -183,6 +186,7 @@ function toInitial(d: Record<string, unknown>): EditorInitial {
     body: String(d.body ?? ""),
     thumb: String(d.thumbnail_url ?? ""),
     fanpageId: d.fanpage_id ? String(d.fanpage_id) : "",
+    websiteId: d.website_id ? String(d.website_id) : "",
     cloakedId: d.cloaked_domain_id ? String(d.cloaked_domain_id) : "",
     publishType: String(d.publish_type ?? "auto"),
     scheduledAt: d.scheduled_at ? String(d.scheduled_at).slice(0, 16) : "",
@@ -211,6 +215,7 @@ function PostForm({
   const [thumb, setThumb] = useState(initial.thumb)
   const [fanpageId, setFanpageId] = useState(initial.fanpageId)
   const [cloakedId, setCloakedId] = useState(initial.cloakedId)
+  const [websiteId, setWebsiteId] = useState(initial.websiteId)
   const [publishType, setPublishType] = useState(initial.publishType)
   const [scheduledAt, setScheduledAt] = useState(initial.scheduledAt)
   const [fcText, setFcText] = useState(initial.fcText)
@@ -218,6 +223,14 @@ function PostForm({
 
   const pages = useQuery({ queryKey: qk.fanpages(), queryFn: () => ds.fanpages() })
   const cloaked = useQuery({ queryKey: qk.cloaked, queryFn: ds.cloakedDomains })
+  const sites = useQuery({ queryKey: qk.websites, queryFn: ds.websites })
+  /* F-07-16/21 — doi fanpage thi website mac dinh theo website lien ket cua page
+     (backend cung tu dien neu de trong). */
+  const pickFanpage = (id: string) => {
+    setFanpageId(id)
+    const linked = pages.data?.find((p) => String(p.id) === id)?.website_id
+    if (linked) setWebsiteId(String(linked))
+  }
   const recentFc = useQuery({
     queryKey: qk.recentFirstComments(Number(fanpageId) || 0),
     queryFn: () => ds.recentFirstComments(Number(fanpageId) || undefined),
@@ -246,6 +259,7 @@ function PostForm({
     fanpage_title: fanpageTitle || null,
     body,
     fanpage_id: fanpageId ? Number(fanpageId) : null,
+    website_id: websiteId ? Number(websiteId) : null,
     cloaked_domain_id: cloakedId ? Number(cloakedId) : null,
     thumbnail_url: thumb || null,
     publish_type: publishType,
@@ -317,7 +331,7 @@ function PostForm({
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
               <Label htmlFor="ppage">Fanpage mục tiêu (bắt buộc khi đăng)</Label>
-              <Select value={fanpageId} onValueChange={setFanpageId}>
+              <Select value={fanpageId} onValueChange={pickFanpage}>
                 <SelectTrigger id="ppage">
                   <SelectValue placeholder="Chọn fanpage…" />
                 </SelectTrigger>
@@ -325,6 +339,21 @@ function PostForm({
                   {(pages.data ?? []).slice(0, 300).map((p) => (
                     <SelectItem key={p.id} value={String(p.id)}>
                       {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="psite">Website (đẩy WordPress)</Label>
+              <Select value={websiteId} onValueChange={setWebsiteId}>
+                <SelectTrigger id="psite">
+                  <SelectValue placeholder="Theo website của fanpage" />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {(sites.data ?? []).map((w) => (
+                    <SelectItem key={w.id} value={String(w.id)}>
+                      {w.domain}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -530,6 +559,107 @@ function PostEditor({
   )
 }
 
+/* Lich su chuyen trang thai cua bai (post_revisions): ai doi, tu dau sang dau, ghi chu. */
+function RevisionsDialog({ post, onClose }: { post: Post | null; onClose: () => void }) {
+  const revs = useQuery({
+    queryKey: ["posts", "revisions", post?.id ?? 0],
+    queryFn: () => ds.postRevisions(post!.id),
+    enabled: post !== null,
+  })
+  const label = (v: unknown) =>
+    v ? (POST_STATUS_LABEL[v as PostStatus] ?? String(v)) : "—"
+  return (
+    <Dialog open={post !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Lịch sử bài viết</DialogTitle>
+          <DialogDescription className="line-clamp-2">{post?.title}</DialogDescription>
+        </DialogHeader>
+        <ol className="max-h-[60vh] space-y-3 overflow-y-auto text-sm">
+          {(revs.data ?? []).map((r) => (
+            <li key={String(r.id)} className="border-l-2 pl-3">
+              <div className="font-medium">
+                {label(r.from_status)} → {label(r.to_status)}
+              </div>
+              <div className="text-muted-foreground text-xs">
+                {String(r.actor_name ?? "Hệ thống")} · {dateTime(String(r.created_at))}
+              </div>
+              {r.note ? <p className="mt-1 text-xs italic">“{String(r.note)}”</p> : null}
+            </li>
+          ))}
+          {!revs.isLoading && !revs.data?.length ? (
+            <li className="text-muted-foreground">Chưa có thay đổi nào.</li>
+          ) : null}
+        </ol>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const POST_ACTION_LABEL: Record<string, string> = {
+  "post.create": "Tạo bài",
+  "post.update": "Sửa bài",
+  "post.delete": "Xóa bài",
+  "post.pending": "Gửi duyệt",
+  "post.approved": "Duyệt bài",
+  "post.rejected": "Từ chối",
+  "post.published": "Đăng bài",
+  "post.draft": "Về nháp",
+}
+
+/* F-X3-03 — log phan phoi bai, leader tro len. */
+function DistributionLogDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const logs = useQuery({
+    queryKey: qk.postLogs(200),
+    queryFn: () => ds.postLogs(200),
+    enabled: open,
+  })
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Log phân phối bài</DialogTitle>
+          <DialogDescription>200 thao tác gần nhất trên bài viết.</DialogDescription>
+        </DialogHeader>
+        <div className="max-h-[65vh] overflow-y-auto rounded-md border">
+          <table className="w-full text-sm">
+            <thead className="text-muted-foreground bg-muted/40 sticky top-0 text-xs">
+              <tr>
+                <th className="px-3 py-2 text-left font-medium">Thời gian</th>
+                <th className="px-3 py-2 text-left font-medium">Người làm</th>
+                <th className="px-3 py-2 text-left font-medium">Thao tác</th>
+                <th className="px-3 py-2 text-left font-medium">Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(logs.data ?? []).map((l) => (
+                <tr key={l.id} className="border-t align-top">
+                  <td className="px-3 py-2 whitespace-nowrap">{dateTime(l.created_at)}</td>
+                  <td className="px-3 py-2">{l.actor_name ?? "Hệ thống"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    {POST_ACTION_LABEL[l.action] ?? l.action}
+                  </td>
+                  <td className="text-muted-foreground px-3 py-2">
+                    {l.summary}
+                    {l.post_id ? <span className="ml-1 text-xs">(#{l.post_id})</span> : null}
+                  </td>
+                </tr>
+              ))}
+              {!logs.isLoading && !logs.data?.length ? (
+                <tr>
+                  <td colSpan={4} className="text-muted-foreground px-3 py-6 text-center">
+                    Chưa có thao tác nào.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function ManualLinkDialog({ post, onClose }: { post: Post | null; onClose: () => void }) {
   const [link, setLink] = useState("")
   const confirm = useAction({
@@ -586,6 +716,19 @@ export default function PostsPage() {
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<Post | null>(null)
   const [manual, setManual] = useState<Post | null>(null)
+  const [history, setHistory] = useState<Post | null>(null)
+  const logOpen = canApprove && params.get("log") === "1"
+  const setLogOpen = (o: boolean) => {
+    const next = new URLSearchParams(params)
+    if (o) next.set("log", "1")
+    else next.delete("log")
+    setParams(next, { replace: true })
+  }
+  const remove = useAction({
+    run: (id: number) => ds.deletePost(id),
+    success: "Đã xóa bài.",
+    invalidate: [qk.posts(), qk.queues],
+  })
 
   const range = params.get("range") ?? "all"
   const from = params.get("from") ?? ""
@@ -828,13 +971,27 @@ export default function PostsPage() {
                 >
                   <Copy className="size-4" /> Copy First Comment
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setHistory(post)}>
+                  <History className="size-4" /> Lịch sử
+                </DropdownMenuItem>
+                {/* Backend: tac gia hoac leader tro len (soft-delete). */}
+                {mine || canApprove ? (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => {
+                      if (window.confirm(`Xóa bài "${post.title}"?`)) remove.mutate(post.id)
+                    }}
+                  >
+                    <Trash2 className="size-4" /> Xóa bài
+                  </DropdownMenuItem>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           )
         },
       },
     ],
-    [canApprove, publish, transition, user?.id],
+    [canApprove, publish, remove, transition, user?.id],
   )
 
   return (
@@ -844,14 +1001,21 @@ export default function PostsPage() {
         description="Luồng: nháp → chờ duyệt → đã duyệt → đã đăng. Writer không tự duyệt bài mình, và cổng chặn được kiểm lại ở backend."
         feature="F-07"
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null)
-              setEditorOpen(true)
-            }}
-          >
-            <Plus className="size-4" /> Viết bài mới
-          </Button>
+          <>
+            {canApprove ? (
+              <Button variant="outline" onClick={() => setLogOpen(true)}>
+                <History className="size-4" /> Log phân phối
+              </Button>
+            ) : null}
+            <Button
+              onClick={() => {
+                setEditing(null)
+                setEditorOpen(true)
+              }}
+            >
+              <Plus className="size-4" /> Viết bài mới
+            </Button>
+          </>
         }
       >
         <Tabs
@@ -943,6 +1107,8 @@ export default function PostsPage() {
         }}
       />
       <ManualLinkDialog post={manual} onClose={() => setManual(null)} />
+      <RevisionsDialog post={history} onClose={() => setHistory(null)} />
+      <DistributionLogDialog open={logOpen} onClose={() => setLogOpen(false)} />
     </>
   )
 }

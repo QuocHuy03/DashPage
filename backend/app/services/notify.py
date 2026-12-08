@@ -119,6 +119,36 @@ async def notify_user(
     return row
 
 
+async def notify_review(
+    db: AsyncSession,
+    *,
+    user_id: int | None,
+    actor: User,
+    what: str,
+    approved: bool,
+    note: str | None = None,
+    href: str | None = None,
+) -> Notification | None:
+    """Bao cho nguoi gui biet yeu cau / bai / don cua ho da duoc duyet hay bi tu choi.
+
+    Khong bao khi nguoi duyet chinh la nguoi gui (tu duyet) — ho da biet roi.
+    """
+    if not user_id or user_id == actor.id:
+        return None
+    verb = "đã được duyệt" if approved else "bị từ chối"
+    body = f"Người xử lý: {actor.full_name}"
+    if note and note.strip():
+        body += f" — {note.strip()}"
+    return await notify_user(
+        db,
+        user_id=user_id,
+        title=f"{what} {verb}",
+        body=body,
+        href=href,
+        severity="good" if approved else "serious",
+    )
+
+
 # ------------------------------------------------------------------ bao cao
 
 

@@ -546,6 +546,18 @@ export const ds = {
     write(() => api.post<Record<string, unknown>>(`/posts/${id}/publish`)),
   confirmManual: (id: number, live_link: string) =>
     write(() => api.post(`/posts/${id}/confirm-manual`, { live_link })),
+  /* F-X3-03 — log phan phoi bai (tao / gui duyet / duyet / dang / xoa). Leader tro len. */
+  postLogs: (limit = 200) =>
+    get<
+      {
+        id: number
+        actor_name: string | null
+        action: string
+        post_id: number | null
+        summary: string | null
+        created_at: string
+      }[]
+    >(`/posts/logs/audit${qs({ limit })}`),
   postRevisions: (id: number) =>
     get<Record<string, unknown>[]>(`/posts/${id}/revisions`),
 
@@ -660,6 +672,19 @@ export const ds = {
     get<Record<string, unknown>>(`/reports/quick-range${qs({ mode, gap_days: gap })}`),
   hrReport: (period?: string) =>
     get<Record<string, unknown>[]>(`/reports/hr${qs({ period })}`),
+  /* F-11-10 — tai CSV qua axios (kem Bearer token). Link <a href> tran khong
+     gui duoc header nen backend tra 401. */
+  downloadHrCsv: async (period: string) => {
+    const res = await api.get<Blob>(`/reports/hr.csv${qs({ period })}`, { responseType: "blob" })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `bao-cao-nhan-su-${period}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  },
 
   /* --- cham cong & luong --- */
   attendance: (params: Record<string, unknown> = {}) =>

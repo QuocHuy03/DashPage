@@ -368,6 +368,7 @@ class ConfirmManualIn(BaseModel):
 class PostRevisionOut(ApiModel):
     id: int
     actor_id: int | None
+    actor_name: str | None = None
     from_status: str | None
     to_status: str
     note: str | None

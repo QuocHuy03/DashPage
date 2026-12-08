@@ -100,6 +100,7 @@ export const qk = {
   companyTarget: ["settings", "company-target"] as const,
   aiConfig: ["settings", "ai"] as const,
   logs: (params?: unknown) => ["logs", params ?? {}] as const,
+  postLogs: (limit: number) => ["posts", "logs", limit] as const,
   loginHistory: (params?: unknown) => ["logs", "logins", params ?? {}] as const,
   notifications: ["notifications"] as const,
   cronJobs: ["cron", "jobs"] as const,

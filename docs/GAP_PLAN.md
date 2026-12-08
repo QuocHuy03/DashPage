@@ -334,15 +334,15 @@ Thứ tự: 5a (lỗi nặng) → 5b (quyền) → 5c (phần thiếu theo màn)
 | ✅ 1 | bảo mật | `GET /attendance?user_id=` bỏ qua `visible_ids` → ai cũng đọc được chấm công người khác | Chặn 403 nếu `user_id` ngoài phạm vi xem. Rà luôn các router khác có cùng mẫu `if user_id: … elif ids` |
 | ✅ 2 | F-05-19, F-05-20, F-05-29 | Tab **"Yêu cầu"** ở /fanpages: danh sách yêu cầu đổi trạng thái, Duyệt / Từ chối (bắt buộc lý do) cho L+; người gửi xem được yêu cầu của mình | Link hàng đợi `/fanpages?tab=requests` phải mở đúng tab |
 | ✅ 3 | F-05-21..26 | Modal **"Xin đổi chỉ tiêu"** (E W) — từ menu dòng "Cập nhật số bài" và dashboard; duyệt trong cùng tab "Yêu cầu"; hàng đợi đếm cả yêu cầu chỉ tiêu | 4 validation ở `gates.py` đã có |
-| 4 | F-11-10 | Nút Xuất CSV tải bằng request có token (blob) thay cho link trần đang trả 401; thêm bảng báo cáo HR trên màn | |
+| ✅ 4 | F-11-10 | Nút Xuất CSV tải bằng request có token (blob) thay cho link trần đang trả 401; thêm bảng báo cáo HR trên màn | |
 | ✅ 5 | F-14-01/02/05/06/07, F-G-11 | Mở Spy Ideas cho mọi vai trò (nav đang chỉ A M L) | Backend vốn cho `Me` |
-| 6 | F-13-25 | Màn **quy tắc lương** (salary rules: thưởng đạt chỉ tiêu, phạt trễ, giờ/ngày) — thiếu thì thưởng tự động luôn = 0 | Dialog trong /luong |
-| 7 | F-07-16, F-07-21 | Form bài + AI Writer chọn **website** (mặc định theo website của fanpage) để đẩy WordPress | Cần WordPress thật để kiểm cuối |
-| 8 | (phụ) | **Xóa bài** + **lịch sử sửa bài** (revisions) trong menu bài viết | Backend có sẵn |
-| 9 | (phụ) | **Chuông thông báo trong app**: tạo thông báo khi yêu cầu/bài/KPI/đơn được duyệt hoặc từ chối; chuông ở header có số chưa đọc, "Đánh dấu đã đọc" | `notify_user()` hiện không ai gọi |
-| 10 | F-5B-13 | Job ghi `spy_page_snapshots` (fan_count/followers của page spy) | Cần tài khoản Facebook để kiểm cuối |
+| ✅ 6 | F-13-25 | Màn **quy tắc lương** (salary rules: thưởng đạt chỉ tiêu, phạt trễ, giờ/ngày) — thiếu thì thưởng tự động luôn = 0 | Dialog trong /luong |
+| ✅ 7 | F-07-16, F-07-21 | Form bài + AI Writer chọn **website** (mặc định theo website của fanpage) để đẩy WordPress | Cần WordPress thật để kiểm cuối |
+| ✅ 8 | (phụ) | **Xóa bài** + **lịch sử sửa bài** (revisions) trong menu bài viết | Backend có sẵn |
+| ✅ 9 | (phụ) | **Chuông thông báo trong app**: tạo thông báo khi yêu cầu/bài/KPI/đơn được duyệt hoặc từ chối; chuông ở header có số chưa đọc, "Đánh dấu đã đọc" | `notify_user()` hiện không ai gọi |
+| ✅ 10 | F-5B-13 | Job ghi `spy_page_snapshots` (fan_count/followers của page spy) | Cần tài khoản Facebook để kiểm cuối |
 | ✅ 11 | F-14-08 | Dialog gắn tag `core_emotion` / `click_trigger` cho spy idea (L+) | |
-| 12 | F-X3-03, F-02-14 | Màn log phân phối bài (A M) + khối "Hoạt động gần nhất" dùng log phân phối | |
+| ✅ 12 | F-X3-03, F-02-14 | Màn log phân phối bài (A M) + khối "Hoạt động gần nhất" dùng log phân phối | |
 
 ### 5b — Quyền: nút hiện mà bấm bị 403, hoặc vai trò được giao mà không vào được
 

@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { ModeToggle } from "@/components/layout/mode-toggle"
 import { CommandPalette } from "@/components/layout/command-palette"
+import { NotificationBell } from "@/components/layout/notification-bell"
 import { lookupNav } from "@/config/nav"
 
 export function AppHeader() {
@@ -46,6 +47,7 @@ export function AppHeader() {
 
       <div className="ml-auto flex items-center gap-2">
         <CommandPalette />
+        <NotificationBell />
         <ModeToggle />
       </div>
     </header>

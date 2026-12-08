@@ -221,6 +221,15 @@ async def review(
     await audit.log(
         db, actor=user, action="kpi.review", entity="kpi", entity_id=row.id, summary=summary
     )
+    await notify.notify_review(
+        db,
+        user_id=row.user_id,
+        actor=user,
+        what=f"Đăng ký KPI tháng {row.period}",
+        approved=payload.approve,
+        note=payload.feedback,
+        href="/kpi",
+    )
     await db.flush()
     return KpiRegistrationOut(
         **{c.name: getattr(row, c.name) for c in KpiRegistration.__table__.columns}

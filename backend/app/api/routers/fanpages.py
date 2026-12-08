@@ -623,6 +623,15 @@ async def review_status_request(
         summary=f"{'Duyệt' if payload.approve else 'Từ chối'} đổi trạng thái {page.name}",
         payload={"note": payload.note},
     )
+    await notify.notify_review(
+        db,
+        user_id=row.requested_by_id,
+        actor=user,
+        what=f"Yêu cầu đổi trạng thái {page.name}",
+        approved=payload.approve,
+        note=payload.note,
+        href="/fanpages?tab=requests",
+    )
     await db.flush()
     return StatusRequestOut(
         **{c.name: getattr(row, c.name) for c in StatusRequest.__table__.columns},
@@ -772,6 +781,10 @@ async def review_limit_request(
             )
         row.status = "rejected"
         row.rejection_note = payload.note
+        await notify.notify_review(
+            db, user_id=row.requested_by_id, actor=user, what="Yêu cầu đổi chỉ tiêu",
+            approved=False, note=payload.note, href="/fanpages?tab=requests",
+        )
         return Ok(message="Đã từ chối yêu cầu.")
 
     row.status = "approved"
@@ -782,5 +795,9 @@ async def review_limit_request(
         db, actor=user, action="limit_request.approve", entity="user",
         entity_id=row.requested_by_id,
         summary=f"Duyệt chỉ tiêu mới cho {len(row.items)} page",
+    )
+    await notify.notify_review(
+        db, user_id=row.requested_by_id, actor=user, what="Yêu cầu đổi chỉ tiêu",
+        approved=True, href="/fanpages?tab=requests",
     )
     return Ok(message=f"Đã cập nhật chỉ tiêu cho {len(row.items)} page.")

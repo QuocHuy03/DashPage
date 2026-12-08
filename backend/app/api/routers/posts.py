@@ -225,20 +225,38 @@ async def get_post(db: Db, user: Me, post_id: int) -> PostDetailOut:
 
 @router.get("/{post_id}/revisions", response_model=list[PostRevisionOut])
 async def revisions(db: Db, user: Me, post_id: int) -> list[PostRevisionOut]:
-    await _get_post(db, post_id)
-    rows = list(
-        (
-            await db.execute(
-                select(PostRevision)
-                .where(PostRevision.post_id == post_id)
-                .order_by(PostRevision.id.desc())
-            )
-        ).scalars()
-    )
-    return [PostRevisionOut.model_validate(r) for r in rows]
+    post = await _get_post(db, post_id)
+    # Cung luat voi xem chi tiet bai: tac gia hoac leader tro len.
+    if post.author_id != user.id and not at_least(user, "leader"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Không phải bài của bạn.")
+    rows = (
+        await db.execute(
+            select(PostRevision, User.full_name)
+            .outerjoin(User, User.id == PostRevision.actor_id)
+            .where(PostRevision.post_id == post_id)
+            .order_by(PostRevision.id.desc())
+        )
+    ).all()
+    return [
+        PostRevisionOut.model_validate(r).model_copy(update={"actor_name": name})
+        for r, name in rows
+    ]
 
 
 # ------------------------------------------------------------------ CRUD
+
+
+async def default_website(db, fanpage_id: int | None, website_id: int | None) -> int | None:
+    """F-07-16/21 — khong chon website thi lay website lien ket cua fanpage.
+
+    Truoc day khong form nao gui website_id nen bai khong bao gio day len
+    WordPress va link trong khong tu lay duoc link bai.
+    """
+    if website_id or not fanpage_id:
+        return website_id
+    return (
+        await db.execute(select(Fanpage.website_id).where(Fanpage.id == fanpage_id))
+    ).scalar_one_or_none()
 
 
 @router.post("", response_model=PostDetailOut, status_code=status.HTTP_201_CREATED)
@@ -256,7 +274,7 @@ async def create_post(db: Db, user: Me, request: Request, payload: PostCreate) -
         body=body,
         excerpt=payload.excerpt,
         fanpage_id=payload.fanpage_id,
-        website_id=payload.website_id,
+        website_id=await default_website(db, payload.fanpage_id, payload.website_id),
         cloaked_domain_id=payload.cloaked_domain_id,
         category_id=payload.category_id,
         author_id=author_id,
@@ -305,6 +323,8 @@ async def update_post(db: Db, user: Me, post_id: int, payload: PostUpdate) -> Po
         changes["body"] = content_html.to_post_html(changes["body"])
     for k, v in changes.items():
         setattr(post, k, v)
+    if "fanpage_id" in changes and not post.website_id:
+        post.website_id = await default_website(db, post.fanpage_id, None)
     if "body" in changes:
         post.word_count = content_html.text_word_count(post.body)
     if changes.keys() & {"title", "fanpage_id", "author_id"}:

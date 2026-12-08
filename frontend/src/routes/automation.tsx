@@ -32,7 +32,7 @@ const GROUPS: { title: string; hint: string; jobs: string[] }[] = [
   {
     title: "Số liệu",
     hint: "GA4 trễ dữ liệu ~48h nên job đồng bộ luôn ghi lại 3 ngày gần nhất. Chạy lại không nhân đôi số.",
-    jobs: ["sync_ga4", "rollup_traffic", "recompute_kpi", "snapshot_pages"],
+    jobs: ["sync_ga4", "rollup_traffic", "recompute_kpi", "snapshot_pages", "snapshot_spy_pages"],
   },
   {
     title: "Nội dung",

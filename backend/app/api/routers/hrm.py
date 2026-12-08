@@ -426,6 +426,15 @@ async def review_explanation(
         db, actor=user, action="explanation.review", entity="explanation", entity_id=row.id,
         summary=summary,
     )
+    await notify.notify_review(
+        db,
+        user_id=row.user_id,
+        actor=user,
+        what=f"Đơn {EXPLANATION_LABEL.get(row.kind, row.kind).lower()} ngày {row.target_date:%d/%m}",
+        approved=payload.approve,
+        note=payload.note,
+        href="/cham-cong?tab=explanations",
+    )
     await db.flush()
     return ExplanationOut(
         **{c.name: getattr(row, c.name) for c in Explanation.__table__.columns}

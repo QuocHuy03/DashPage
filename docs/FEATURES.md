@@ -5,13 +5,13 @@ Chi tiết nghiệp vụ, schema, công thức → [PLAN.md](PLAN.md).
 Frontend đã dựng, stack & quy ước UI → [UI.md](UI.md).
 Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 
-> ## ✅ Đã build: 188/246 chức năng (+13/13 mục module G)
+> ## ✅ Đã build: 194/246 chức năng (+13/13 mục module G)
 >
-> Backend 99 test pass. Frontend 19/19 màn PASS smoke test
+> Backend 105 test pass. Frontend 19/19 màn PASS smoke test
 > trên dữ liệu thật từ backend — **không còn lớp mock trong mã nguồn**. Smoke test
 > xanh cả trên DB có dữ liệu lẫn DB vừa khởi tạo rỗng. 71/71 thao tác ghi gọi được thật.
 >
-> **58 mục còn lại** được đánh dấu ⏳ kèm lý do ngay tại dòng của nó. 7 mục cần credential
+> **52 mục còn lại** được đánh dấu ⏳ kèm lý do ngay tại dòng của nó. 7 mục cần credential
 > thật (Meta, SMTP) hoặc engine render video / scraper; số còn lại sửa trong **đợt 5** —
 > xem [GAP_PLAN.md](GAP_PLAN.md) (rà soát 08/12/2026).
 >
@@ -94,7 +94,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-02-11 | 4 stat card hệ thống: tổng nhân sự / fanpage / website / website DOWN | A M L |
 | ☑ | F-02-12 | Banner đỏ "🚨 Cảnh báo khẩn cấp (Uptime Incident Detected)" | A M L |
 | ☑ | F-02-13 | BXH lượt xem nhân sự, badge 🥇🥈🥉, filter tháng này / tháng vừa rồi | A M L |
-| ☐ | F-02-14 | Log hoạt động gần nhất (distribution logs) — ⏳ *đợt 5a: đang hiện log chung, chưa phải log phân phối* | A M L |
+| ☑ | F-02-14 | Log hoạt động gần nhất (distribution logs) | A M L |
 ---
 
 # MODULE 3 — Nhân sự & Teams · Phase 1
@@ -238,7 +238,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☐ | F-5B-10 | Webhook `business_integrity` thay polling (realtime) — ⏳ *chưa có webhook business_integrity (đang polling)* | SYS |
 | ☑ | F-5B-11 | Check token đúng cách bằng `debug_token` (không phải gọi thử endpoint) | SYS |
 | ☑ | F-5B-12 | Layer rate limit đọc `X-Business-Use-Case-Usage` + backoff | SYS |
-| ☐ | F-5B-13 | **`spy_page_snapshots`** — poll `fan_count`/`followers_count` hằng ngày, tự dựng time-series — ⏳ *đợt 5a: chưa có code ghi spy_page_snapshots* | SYS |
+| ☑ | F-5B-13 | **`spy_page_snapshots`** — poll `fan_count`/`followers_count` hằng ngày, tự dựng time-series | SYS |
 | ☑ | F-5B-14 | **`spy_post_snapshots`** + `velocity = Δreactions/Δt` → xếp hạng theo **tốc độ** viral | SYS |
 
 ---
@@ -283,12 +283,12 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-07-13 | **First comment**: text + link | E W |
 | ☑ | F-07-14 | Nút "+ Thêm l.facebook.com" → prefix `https://l.facebook.com/l.php?u=` | E W |
 | ☐ | F-07-15 | Nút copy first comment (cả ở list và ở editor) — ⏳ *đợt 5c: editor chưa có nút copy first comment* | E W |
-| ☐ | F-07-16 | Link trống → tự lấy link bài WordPress — ⏳ *đợt 5a: không form nào gửi website_id nên không đẩy WordPress* | SYS |
+| ☑ | F-07-16 | Link trống → tự lấy link bài WordPress | SYS |
 | ☑ | F-07-17 | Đăng lên Fanpage qua Graph API + đăng first comment | SYS |
 | ☐ | F-07-18 | Hẹn giờ đăng → "Đã hẹn giờ đăng bài lên Fanpage thành công." — ⏳ *đợt 5c: 'Đăng ngay' bỏ qua giờ hẹn; thiếu thông báo hẹn giờ* | SYS |
 | ☑ | F-07-19 | Xác nhận **đăng tay**: nhập Live Link → "Đã xác nhận đăng tay thành công." | E W |
 | ☐ | F-07-20 | Màn duyệt bài: Phê duyệt & Xuất bản / Từ chối (bắt buộc lý do) → về nháp — ⏳ *đợt 5c: chưa có 'Phê duyệt & Xuất bản'; lý do từ chối dùng window.prompt* | A M L |
-| ☐ | F-07-21 | Đẩy bài lên WordPress qua REST API — ⏳ *đợt 5a: không form nào gửi website_id* | SYS |
+| ☑ | F-07-21 | Đẩy bài lên WordPress qua REST API | SYS |
 ---
 
 # MODULE 8 — AI Writer · Phase 3
@@ -369,7 +369,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-11-07 | Toggle "Toàn bộ hệ thống" vs chỉ mình | A |
 | ☐ | F-11-08 | Báo cáo team: 3 stat + members_count / total_views / total_clicks / total_reach — ⏳ *đợt 5c: thiếu stat card + reach* | A M L |
 | ☐ | F-11-09 | **Bộ lọc nhanh đặc thù**: "3 ngày (cách 2 ngày)" · "10 ngày (cách 2 ngày)" · custom — ⏳ *đợt 5c: thiếu khoảng ngày tùy chọn* | A M L |
-| ☐ | F-11-10 | Báo cáo HR + export Excel — ⏳ *đợt 5a: nút Xuất CSV trả 401, chưa có bảng HR trên màn* | A M |
+| ☑ | F-11-10 | Báo cáo HR + export Excel | A M |
 ---
 
 # MODULE 12 — KPI Traffic · Phase 5
@@ -434,7 +434,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 | ☑ | F-13-22 | **Lương CB theo tỷ lệ giờ**: đủ giờ chuẩn → 100% HĐ, thiếu giờ → trừ theo tỷ lệ | SYS |
 | ☑ | F-13-23 | **Lương traffic = views × hệ số** (hệ số VNĐ/view riêng từng nhân sự) | SYS |
 | ☑ | F-13-24 | Tự tính phạt đi trễ `50.000đ × số lần trễ` | SYS |
-| ☐ | F-13-25 | Thực nhận realtime = `CB + vị trí + thưởng + traffic − phạt − ứng + hỗ trợ`; 3 trạng thái Draft/Approved/Paid — ⏳ *đợt 5a/5b: chưa có màn quy tắc lương (thưởng tự động = 0); nút hiện cho manager nhưng backend chỉ admin* | A M |
+| ☐ | F-13-25 | Thực nhận realtime = `CB + vị trí + thưởng + traffic − phạt − ứng + hỗ trợ`; 3 trạng thái Draft/Approved/Paid — ⏳ *đợt 5b: nút chốt/trả lương hiện cho manager nhưng backend chỉ admin* | A M |
 ---
 
 # MODULE 14 — Spy Ideas · Phase 6
@@ -484,7 +484,7 @@ Lộ trình backend theo giai đoạn → [BACKEND.md](BACKEND.md).
 |---|---|---|---|
 | ☑ | F-X3-01 | Middleware tự ghi `user_activity_logs` cho **mọi** endpoint ghi/sửa/xóa | SYS |
 | ☑ | F-X3-02 | Soft-delete cho `posts`, `users`, `fanpages` | SYS |
-| ☐ | F-X3-03 | Log phân phối bài (`/api/posts/logs/audit`) — ⏳ *đợt 5a: chưa có màn log phân phối bài* | A M |
+| ☑ | F-X3-03 | Log phân phối bài (`/api/posts/logs/audit`) | A M |
 ### X4 — UI dùng chung
 
 | ☐ | ID | Chức năng | Ai dùng |

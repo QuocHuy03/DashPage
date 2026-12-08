@@ -21,8 +21,41 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from urllib.parse import parse_qs, urlparse
+
 from app.core.clock import as_utc, now_utc
 from app.models import SpyIdea, SpyPostSnapshot, User
+
+# Duong dan FB khong phai ten page: /permalink.php?id=..., /groups/..., /watch...
+_NOT_PAGE = {
+    "permalink.php", "story.php", "photo.php", "profile.php", "watch", "groups",
+    "photo", "share", "reel", "reels", "events", "people", "login", "hashtag",
+}
+_FB_PATH = re.compile(r"(?:^|\.)facebook\.com$|^fb\.com$", re.I)
+
+
+def page_ref_from_url(url: str | None) -> str | None:
+    """Lay ten/ID page tu link bai FB de chup time-series cua page do (F-5B-13).
+
+    facebook.com/<page>/posts/...      -> <page>
+    facebook.com/permalink.php?id=123  -> 123
+    """
+    if not url:
+        return None
+    u = urlparse(url if "://" in url else f"https://{url}")
+    if not _FB_PATH.search(u.hostname or ""):
+        return None
+    parts = [p for p in u.path.split("/") if p]
+    if parts and parts[0].lower() == "pg":
+        parts = parts[1:]
+    if not parts:
+        return None
+    first = parts[0]
+    if first.lower() in _NOT_PAGE:
+        ids = parse_qs(u.query).get("id")
+        return ids[0] if ids else None
+    return first
+
 
 log = logging.getLogger("dashpage.spy")
 

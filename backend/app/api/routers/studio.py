@@ -59,7 +59,7 @@ async def create_job(
     Tao san mot bai draft gan voi job de nguoi dung thay dong "AI dang viet..."
     trong danh sach bai thay vi khong thay gi.
     """
-    from app.api.routers.posts import slugify
+    from app.api.routers.posts import default_website, slugify
     from app.services.slug import refresh_post_slug
 
     provider = await config_store.get(db, "ai_provider", "openai")
@@ -72,7 +72,7 @@ async def create_job(
         status="draft",
         body="",
         fanpage_id=payload.fanpage_id,
-        website_id=payload.website_id,
+        website_id=await default_website(db, payload.fanpage_id, payload.website_id),
         cloaked_domain_id=payload.cloaked_domain_id,
         author_id=user.id,
         thumbnail_url=payload.thumbnail_url,

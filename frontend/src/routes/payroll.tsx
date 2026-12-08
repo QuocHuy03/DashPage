@@ -36,6 +36,8 @@ import { StatCard } from "@/components/common/stat-card"
 import { StatGrid } from "@/components/common/stat-grid"
 import { DataTable } from "@/components/common/data-table"
 import { useAction } from "@/hooks/use-action"
+import { SalaryRulesDialog } from "@/components/payroll/salary-rules-dialog"
+import { atLeast, useAuth } from "@/stores/auth"
 import { ds, type PayrollItem, type StandardHours } from "@/lib/data-source"
 import { currentPeriod, recentMonths } from "@/lib/period"
 import { qk } from "@/lib/query"
@@ -319,6 +321,8 @@ function BreakdownDialog({ item, onClose }: { item: PayrollItem | null; onClose:
 }
 
 export default function PayrollPage() {
+  // Cong thuc luong la endpoint RequireAdmin.
+  const isAdmin = atLeast(useAuth((s) => s.user), "admin")
   const [period, setPeriod] = useState(currentPeriod)
   const [adjusting, setAdjusting] = useState<PayrollItem | null>(null)
   const [viewing, setViewing] = useState<PayrollItem | null>(null)
@@ -527,6 +531,7 @@ export default function PayrollPage() {
                 ))}
               </SelectContent>
             </Select>
+            {isAdmin ? <SalaryRulesDialog /> : null}
             <StandardHoursDialog period={period} locked={run.data?.status === "paid" && run.data.id > 0} />
             <Button onClick={() => compute.mutate()} disabled={compute.isPending}>
               <Calculator className="size-4" />
