@@ -245,7 +245,7 @@ function TagDialog({ idea, onClose }: { idea: SpyIdea; onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Gắn tag ý tưởng</DialogTitle>
           <DialogDescription className="line-clamp-2">

@@ -65,7 +65,7 @@ export function BulkAssignDialog({ pages, onClose, onDone }: Props) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Gán {pages.length} page cho một người</DialogTitle>
           <DialogDescription>

@@ -799,7 +799,8 @@ export const ds = {
     get<LoginHistory>(`/logs/logins${qs(params)}`),
   notifications: () => get<Record<string, unknown>[]>("/notifications"),
   readAllNotifications: () => write(() => api.post("/notifications/read-all")),
-  cronJobs: () => get<CronJob[]>("/cron/jobs"),
+  cronJobs: () =>
+    get<{ scheduler_on: boolean; jobs: CronJob[] }>("/cron/jobs"),
   runCron: (name: string) => write(() => api.post<Record<string, unknown>>(`/cron/run/${name}`)),
 
   /* --- AI / video / spy --- */

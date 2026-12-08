@@ -27,31 +27,28 @@ function describeSchedule(spec: Record<string, unknown> | null): string {
   return `hằng ngày lúc ${time}`
 }
 
-/** Nhom job theo viec, de doc ra hieu he thong tu lam gi. */
-const GROUPS: { title: string; hint: string; jobs: string[] }[] = [
+/**
+ * Nhom job theo viec.
+ *
+ * `hint` chi dat khi no NOI THEM dieu gi so voi mo ta cua tung job ngay ben
+ * duoi. Ba nhom con lai tung co hint nhac lai y nguyen cau cua job duy nhat
+ * trong nhom — doc hai lan cung mot cau khong lam ai hieu hon, chi lam man dai ra.
+ */
+const GROUPS: { title: string; hint?: string; jobs: string[] }[] = [
   {
     title: "Số liệu",
-    hint: "GA4 trễ dữ liệu ~48h nên job đồng bộ luôn ghi lại 3 ngày gần nhất. Chạy lại không nhân đôi số.",
     jobs: ["sync_ga4", "rollup_traffic", "recompute_kpi", "snapshot_pages", "snapshot_spy_pages"],
   },
-  {
-    title: "Nội dung",
-    hint: "Chỉ đăng bài ĐÃ DUYỆT và đã tới giờ. Hẹn giờ không vượt được cổng duyệt.",
-    jobs: ["publish_scheduled"],
-  },
+  { title: "Nội dung", jobs: ["publish_scheduled"] },
   {
     title: "Tài sản & quyền",
-    hint: "Token chết là mất quyền đăng bài dù page vẫn còn. Permission không dùng 90 ngày sẽ bị thu hồi.",
+    hint: "Token chết là mất quyền đăng bài dù page vẫn còn.",
     jobs: ["check_tokens", "process_claims", "rotate_tokens", "permission_heartbeat", "uptime_check"],
   },
-  {
-    title: "Nhân sự",
-    hint: "Bảng công sinh lại từ log quẹt thẻ thô, nên chạy lại lúc nào cũng được.",
-    jobs: ["analyze_attendance"],
-  },
+  { title: "Nhân sự", jobs: ["analyze_attendance"] },
   {
     title: "Thông báo Telegram",
-    hint: "Tôn trọng công tắc bật/tắt ở màn Cấu hình. Tắt thì job vẫn chạy nhưng không gửi tin.",
+    hint: "Tắt công tắc ở màn Cấu hình thì job vẫn chạy nhưng không gửi tin.",
     jobs: ["morning_report", "missing_posts_report", "traffic_report"],
   },
 ]
@@ -72,27 +69,33 @@ export default function AutomationPage() {
     },
   })
 
-  const byName = Object.fromEntries((jobs.data ?? []).map((j) => [j.name, j]))
+  const list = jobs.data?.jobs ?? []
+  const byName = Object.fromEntries(list.map((j) => [j.name, j]))
   const known = new Set(GROUPS.flatMap((g) => g.jobs))
-  const others = (jobs.data ?? []).filter((j) => !known.has(j.name))
+  const others = list.filter((j) => !known.has(j.name))
 
   return (
     <>
       <PageHeader
         title="Telegram & Cron"
-        description="Mọi job ở đây chạy lại được nhiều lần an toàn, nên bấm chạy tay không làm hỏng dữ liệu."
+        description="Job nào cũng chạy lại được nhiều lần — bấm chạy tay không hỏng dữ liệu."
         feature="F-X2"
       />
 
-      <Alert className="mb-4">
-        <Timer className="size-4" />
-        <AlertTitle>Scheduler tắt mặc định</AlertTitle>
-        <AlertDescription>
-          Bật bằng <code className="text-xs">ENABLE_SCHEDULER=1</code> trong{" "}
-          <code className="text-xs">backend/.env</code>. Để tắt là có ý: khi chạy nhiều bản (dev +
-          production cùng DB) thì hai scheduler sẽ cùng gọi Facebook và cùng ghi traffic.
-        </AlertDescription>
-      </Alert>
+      {/* Chi hien khi scheduler THAT SU dang tat. Truoc day bang nay hien vo
+          dieu kien, nen tren ban da bat no van bao dang tat — mot canh bao noi
+          sai con te hon khong co canh bao. Ly do vi sao mac dinh tat nam o
+          docs/BACKEND.md, khong can lap lai o day moi lan mo man. */}
+      {jobs.data && !jobs.data.scheduler_on ? (
+        <Alert className="mb-4">
+          <Timer className="size-4" />
+          <AlertTitle>Scheduler đang tắt — job chỉ chạy khi bấm tay</AlertTitle>
+          <AlertDescription>
+            Bật bằng <code className="text-xs">ENABLE_SCHEDULER=1</code> trong{" "}
+            <code className="text-xs">backend/.env</code>.
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       <div className="space-y-4">
         {[...GROUPS, ...(others.length ? [{ title: "Khác", hint: "", jobs: others.map((o) => o.name) }] : [])].map(

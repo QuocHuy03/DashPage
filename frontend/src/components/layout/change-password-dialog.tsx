@@ -64,7 +64,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
         onOpenChange(o)
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Đổi mật khẩu</DialogTitle>
           <DialogDescription>

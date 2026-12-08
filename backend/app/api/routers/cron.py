@@ -17,16 +17,27 @@ router = CommitRouter(prefix="/cron", tags=["cron"])
 
 
 @router.get("/jobs")
-async def list_jobs(user: RequireAdmin) -> list[dict]:
+async def list_jobs(user: RequireAdmin) -> dict:
+    """Danh sach job + scheduler dang bat hay tat.
+
+    Tra ca trang thai scheduler vi khong co no thi UI phai doan: man hinh truoc
+    day luon hien bang "Scheduler tat mac dinh", ke ca tren ban da bat — mot
+    canh bao noi sai con te hon khong co canh bao.
+    """
+    from app.core.config import settings
+
     schedule = {name: spec for name, spec in jobs.SCHEDULE}
-    return [
-        {
-            "name": name,
-            "doc": jobs.DESCRIPTIONS.get(name, ""),
-            "schedule": schedule.get(name),
-        }
-        for name, fn in jobs.REGISTRY.items()
-    ]
+    return {
+        "scheduler_on": settings.enable_scheduler,
+        "jobs": [
+            {
+                "name": name,
+                "doc": jobs.DESCRIPTIONS.get(name, ""),
+                "schedule": schedule.get(name),
+            }
+            for name, fn in jobs.REGISTRY.items()
+        ],
+    }
 
 
 @router.post("/run/{name}")

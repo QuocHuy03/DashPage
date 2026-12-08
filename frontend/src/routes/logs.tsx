@@ -272,7 +272,7 @@ export default function LogsPage() {
     <>
       <PageHeader
         title="Log hệ thống"
-        description="Chỉ ghi thêm, không sửa, không xóa. Mọi request ghi/sửa/xóa đều vào đây — kể cả khi endpoint quên gọi log, middleware vẫn ghi."
+        description="Chỉ ghi thêm, không sửa, không xóa."
         feature="F-X3"
         actions={
           tab !== "activity" ? null : (
