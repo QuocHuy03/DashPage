@@ -40,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/common/empty-state"
 import { TableSkeleton } from "@/components/common/loading"
 import { dtFeatures, type DtColumn } from "@/lib/table"
@@ -68,6 +69,18 @@ interface Props<TData extends RowData> {
    * tra loi cau hoi nao nguoi dung dang hoi.
    */
   footer?: (rows: TData[]) => ReactNode
+  /**
+   * Khoa on dinh cua mot dong. BAT BUOC khi dung `selection`: khong co no thi
+   * khoa chon la CHI SO dong, nen loc hay sap xep lai la danh dau nhay sang
+   * dong khac — nguoi dung chon 5 page, go mot chu vao o tim, va bam hanh dong
+   * len 5 page hoan toan khac.
+   */
+  rowId?: (row: TData) => string
+  /**
+   * Bat chon nhieu dong. Nhan cac dong DANG CHON va ham bo chon, tra ve thanh
+   * cong cu hang loat hien phia tren bang.
+   */
+  selection?: (rows: TData[], clear: () => void) => ReactNode
 }
 
 const ALIGN = {
@@ -95,16 +108,52 @@ export function DataTable<TData extends RowData>({
   emptyDescription,
   maxHeight = "calc(100dvh - 12rem)",
   footer,
+  rowId,
+  selection,
 }: Props<TData>) {
   const [search, setSearch] = useState("")
+  // v9: RowSelectionState chi nhan `true` — bo chon la XOA khoa, khong phai dat false.
+  const [selected, setSelected] = useState<Record<string, true>>({})
+
+  /* Cot checkbox chen o dau, chi khi man co dung `selection`. Ghim trai cung
+     cot dinh danh de keo ngang van thay minh dang chon dong nao. */
+  const allColumns = useMemo(() => {
+    if (!selection) return columns
+    const picker: DtColumn<TData> = {
+      id: "__select",
+      header: ({ table: t }) => (
+        <Checkbox
+          checked={
+            t.getIsAllRowsSelected() ? true : t.getIsSomeRowsSelected() ? "indeterminate" : false
+          }
+          onCheckedChange={(v) => t.toggleAllRowsSelected(Boolean(v))}
+          aria-label="Chọn tất cả dòng"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(v) => row.toggleSelected(Boolean(v))}
+          onClick={(e) => e.stopPropagation()}
+          aria-label="Chọn dòng này"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+      meta: { label: "Chọn", width: "2.75rem", pin: "left" },
+    }
+    return [picker, ...columns]
+  }, [columns, selection])
 
   const table = useTable({
     features: dtFeatures,
     data,
-    columns,
+    columns: allColumns,
     globalFilterFn: "includesString",
-    state: { globalFilter: search },
+    getRowId: rowId ? (row: TData) => rowId(row) : undefined,
+    state: { globalFilter: search, rowSelection: selected },
     onGlobalFilterChange: setSearch as (v: unknown) => void,
+    onRowSelectionChange: setSelected as (v: unknown) => void,
     initialState: { pagination: { pageIndex: 0, pageSize } },
   })
 
@@ -141,6 +190,12 @@ export function DataTable<TData extends RowData>({
     })
     return fallback?.id
   }, [table])
+
+  const picked = useMemo(
+    () => table.getFilteredRowModel().rows.filter((r) => r.getIsSelected()).map((r) => r.original),
+    [table, selected],
+  )
+  const clearSelection = () => setSelected({})
 
   return (
     <div className="space-y-3">
@@ -200,6 +255,22 @@ export function DataTable<TData extends RowData>({
           ) : null}
         </div>
       </div>
+
+      {/* Thanh hang loat: chi hien khi co dong duoc chon. Luon co nut Bo chon —
+          khong co no thi nguoi dung phai di tim lai tung o tick da danh dau. */}
+      {selection && picked.length > 0 ? (
+        <div className="bg-muted/60 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2">
+          <span className="text-sm font-medium">
+            Đã chọn <span className="num">{picked.length}</span> dòng
+          </span>
+          <Button variant="ghost" size="sm" onClick={clearSelection}>
+            Bỏ chọn
+          </Button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {selection(picked, clearSelection)}
+          </div>
+        </div>
+      ) : null}
 
       <div className="bg-card overflow-hidden rounded-lg border">
         {loading ? (

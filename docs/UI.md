@@ -46,6 +46,7 @@ Bản chốt ngày 2026-12-02, lấy đúng version mà `npm create vite@latest`
 - **Ẩn link không phải là chặn.** Sidebar lọc theo role cho dễ nhìn; gõ tay `/luong` vào thanh địa chỉ thì vẫn vào được màn Lương, rồi từng request 403 lần lượt — màn hiện ra nửa vời, người dùng nhận một mớ toast đỏ không ai đoán được là do quyền. Chỗ chặn thật là `allowedIn()` ở `AppShell`.
 - **Menu không được dẫn vào màn người dùng không mở được.** Menu tài khoản từng đưa *mọi* role tới `/cau-hinh` (chỉ admin vào được) — một cái bẫy do chính UI đặt ra.
 - **Chặn được vào màn KHÔNG có nghĩa là mọi thứ trong màn chạy được.** `allowedIn()` là lớp ngoài. Bên trong, màn mở cho mọi role vẫn có thể gọi endpoint chỉ leader/manager mới vào được — và khi đó màn mở ra bình thường rồi bắn 403 lặng lẽ. Đo thật: `/bao-cao` bắn **4 phát 403** với nhân viên và writer; `/ai-writer` bắn 403 với **4/5 role** rồi kết luận sai là "Chưa cấu hình AI" và giấu luôn nút Viết bài mới. Query nào chỉ một số role gọi được thì phải có `enabled:` theo role, và panel tương ứng phải ẩn đi.
+- **Chọn nhiều dòng phải khoá theo ID, không theo chỉ số dòng.** `DataTable` nhận `rowId` kèm `selection`; thiếu `rowId` thì khoá chọn là *chỉ số* dòng, nên gõ một chữ vào ô tìm là dấu tick nhảy sang page khác — người dùng chọn 5 page rồi bấm "Kiểm token" lên 5 page hoàn toàn khác. Đã đo: lọc còn 1 dòng, dấu tick vẫn nằm đúng page đã chọn.
 - **Ô tìm chỉ lọc theo GIÁ TRỊ accessor, không theo chữ đã render.** Cột Fanpage dùng `accessorKey: "name"` nhưng ô bên dưới có hiển thị `page_id` — nên placeholder mời "Tìm tên page hoặc page ID", gõ page ID vào thì ra **0 dòng**. Muốn tìm được theo thứ gì thì thứ đó phải nằm trong accessor: ``accessorFn: (r) => `${r.name} ${r.page_id}` ``.
 - **Ô lọc rỗng là một cái bẫy.** Bộ lọc chủ đề / quốc gia / ngôn ngữ lấy giá trị **từ dữ liệu đang có**, và tự ẩn khi không có giá trị nào — một ô mở ra chỉ thấy mỗi "Tất cả" làm người dùng tưởng hệ thống hỏng.
 - **Nút tải file không đi qua `fetch`.** "Xuất CSV" ở màn Báo cáo là thẻ `<a href>` trỏ thẳng vào `/reports/hr.csv` (manager trở lên). Leader bấm là tải về một trang 403 — không interceptor nào, không toast nào bắt được. Nút như vậy phải tự ẩn theo quyền.
@@ -141,6 +142,7 @@ src/
     layout/              shell, sidebar, header, command palette, đổi mật khẩu
     common/              PageHeader · StatCard · DataTable · QueuePanel · EmptyState ·
                          status badge · AuthSplash · Forbidden
+    fanpages/            modal thống kê page · 3 tab phụ · dialog giao page hàng loạt
     charts/              biểu đồ, mỗi cái tự quản lý config màu
     ui/                  shadcn — SỬA ĐƯỢC, đã sửa table.tsx + progress.tsx
   routes/                1 file = 1 màn, export default

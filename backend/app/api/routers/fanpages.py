@@ -26,6 +26,7 @@ from app.models import (
 )
 from app.schemas import (
     AssignPagesIn,
+    BulkPagesIn,
     FanpageCreate,
     FanpageOut,
     FanpageUpdate,
@@ -369,6 +370,71 @@ async def unlock_page(db: Db, user: Me, fanpage_id: int) -> LockStatusOut:
 
 
 # ------------------------------------------------------------------ token
+
+
+@router.post("/bulk/sync-status")
+async def bulk_sync_status(db: Db, user: RequireManager, payload: BulkPagesIn) -> dict:
+    """Hoi Facebook trang thai that cua NHIEU page.
+
+    Quyen manager giong nut tren tung dong — khong tu nghi ra luat moi chi vi
+    day la thao tac hang loat.
+    """
+    from app.services import facebook
+
+    out = []
+    for fanpage_id in payload.fanpage_ids:
+        page = (
+            await db.execute(select(Fanpage).where(Fanpage.id == fanpage_id))
+        ).scalar_one_or_none()
+        if page is None:
+            out.append({"fanpage_id": fanpage_id, "name": None, "error": "Page không tồn tại."})
+            continue
+        try:
+            res = await facebook.sync_page_status(db, page, actor=user)
+            out.append({"fanpage_id": fanpage_id, "name": page.name, **res})
+        except Exception as exc:  # noqa: BLE001 — loi cua MOT page, khong dung ca lo
+            out.append({"fanpage_id": fanpage_id, "name": page.name, "error": str(exc)[:200]})
+    changed = sum(1 for r in out if r.get("changed"))
+    ok = sum(1 for r in out if r.get("ok"))
+    return {"total": len(out), "ok": ok, "changed": changed, "results": out}
+
+
+@router.post("/bulk/check-token")
+async def bulk_check_token(db: Db, user: RequireLeader, payload: BulkPagesIn) -> dict:
+    """Kiem token cua NHIEU page trong mot lan bam.
+
+    Cung ham `tokens.check_fanpage_tokens` nhu nut tren tung dong — khong viet
+    lai logic kiem token lan thu hai, neu khong hai duong se lech nhau.
+
+    Mot page loi KHONG lam hong ca lo: bat loi tung page va tra ve nguyen nhan
+    cua rieng page do, de nguoi dung biet con lai van da duoc kiem.
+    """
+    out = []
+    for fanpage_id in payload.fanpage_ids:
+        page = (
+            await db.execute(select(Fanpage).where(Fanpage.id == fanpage_id))
+        ).scalar_one_or_none()
+        if page is None:
+            out.append({"fanpage_id": fanpage_id, "name": None, "error": "Page không tồn tại."})
+            continue
+        try:
+            res = await tokens.check_fanpage_tokens(db, fanpage_id)
+            out.append(
+                {
+                    "fanpage_id": fanpage_id,
+                    "name": page.name,
+                    "checked": res["checked"],
+                    "health": res["health"],
+                }
+            )
+        except Exception as exc:  # noqa: BLE001 — loi cua MOT page, khong dung ca lo
+            out.append({"fanpage_id": fanpage_id, "name": page.name, "error": str(exc)[:200]})
+    await audit.log(
+        db, actor=user, action="fanpage.bulk_check_token", entity="fanpage",
+        summary=f"Kiểm token hàng loạt {len(payload.fanpage_ids)} page",
+    )
+    ok = sum(1 for r in out if not r.get("error"))
+    return {"total": len(out), "ok": ok, "failed": len(out) - ok, "results": out}
 
 
 @router.post("/{fanpage_id}/check-token")

@@ -36,6 +36,22 @@ const qs = (params: Record<string, unknown>) => {
 
 /* ---------------------------------------------------------------- kieu phu */
 
+/** Ket qua mot thao tac hang loat. Mot page hong khong lam hong ca lo. */
+export interface BulkResult {
+  total: number
+  ok: number
+  failed?: number
+  changed?: number
+  results: {
+    fanpage_id: number
+    name: string | null
+    health?: string
+    status?: string
+    changed?: boolean
+    error?: string
+  }[]
+}
+
 /** F-05-27 — mot luot cam page da ket thuc. */
 export interface HoldingHistoryRow {
   fanpage_id: number
@@ -469,6 +485,10 @@ export const ds = {
   deleteFanpage: (id: number) => write(() => api.delete(`/fanpages/${id}`)),
   checkPageToken: (id: number) =>
     write(() => api.post<Record<string, unknown>>(`/fanpages/${id}/check-token`)),
+  bulkCheckToken: (fanpage_ids: number[]) =>
+    write(() => api.post<BulkResult>("/fanpages/bulk/check-token", { fanpage_ids })),
+  bulkSyncStatus: (fanpage_ids: number[]) =>
+    write(() => api.post<BulkResult>("/fanpages/bulk/sync-status", { fanpage_ids })),
   assignPages: (body: Record<string, unknown>) =>
     write(() => api.post<Holding[]>("/fanpages/assign", body)),
   holdingsOf: (userId: number) =>

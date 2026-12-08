@@ -177,35 +177,18 @@ async def confirm_claim(db: Db, user: RequireAdmin, job_id: int) -> Ok:
 async def sync_page_status(db: Db, user: RequireManager, fanpage_id: int) -> dict:
     """F-5B-09 — Page Integrity API -> tu map sang trang thai hoat dong.
 
-    Tu biet page bi han che thay vi cho nhan vien bao. Khong doi trang thai
-    ngam: tra ve de nguoi dung thay he thong suy ra gi, roi moi ghi.
+    Tu biet page bi han che thay vi cho nhan vien bao. Logic o
+    services/facebook.sync_page_status, dung chung voi nut kiem hang loat.
     """
     page = (
         await db.execute(select(Fanpage).where(Fanpage.id == fanpage_id))
     ).scalar_one_or_none()
     if page is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Fanpage không tồn tại.")
-    from app.services import publishing
-
-    token = await publishing.page_token(db, page.id)
-    if not token:
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="Page không còn token sống.")
-
-    res = await facebook.page_status(page.page_id, token)
-    if not res.ok:
-        return {"ok": False, "message": res.message}
-
-    data = res.data or {}
-    raw = str((data.get("data") or [{}])[0].get("status", "") if isinstance(data.get("data"), list) else data.get("status", ""))
-    mapped = "restricted" if raw and raw.upper() not in ("OK", "ACTIVE", "NORMAL") else "active"
-    old = page.status
-    if page.status not in ("removed", "paused"):
-        page.status = mapped
-    await audit.log(
-        db, actor=user, action="page_status.sync", entity="fanpage", entity_id=page.id,
-        summary=f"Integrity API: {raw or 'OK'} → {page.status} (trước: {old})",
-    )
-    return {"ok": True, "raw": raw, "mapped": mapped, "status": page.status}
+    out = await facebook.sync_page_status(db, page, actor=user)
+    if not out["ok"] and out.get("message") == "Page không còn token sống.":
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=out["message"])
+    return out
 
 
 # ------------------------------------------------------------------ heartbeat

@@ -239,3 +239,40 @@ async def claim_page(business_id: str, page_id: str, token: str) -> GraphResult:
 async def touch_permission(scope_id: str, token: str, path: str = "") -> GraphResult:
     """Dung nhe vao mot permission de no khong rung sau 90 ngay (F-5B-08)."""
     return await request("GET", path or scope_id, token=token, params={"fields": "id"})
+
+
+async def sync_page_status(db, page, actor=None) -> dict:
+    """Hoi Page Integrity API roi map sang `status` cua he thong (F-5B-09).
+
+    Tach khoi router vi co HAI duong goi: nut tren tung dong va nut kiem hang
+    loat. De logic trong router thi duong thu hai phai chep lai, va hai ban
+    chep se lech nhau ngay lan sua dau tien.
+
+    KHONG dung dến page da `removed` hoac `paused`: hai trang thai do la quyet
+    dinh cua nguoi dung, khong phai thu Facebook biet.
+    """
+    from app.services import audit, publishing
+
+    token = await publishing.page_token(db, page.id)
+    if not token:
+        return {"ok": False, "message": "Page không còn token sống."}
+
+    res = await page_status(page.page_id, token)
+    if not res.ok:
+        return {"ok": False, "message": res.message}
+
+    data = res.data or {}
+    raw = str(
+        (data.get("data") or [{}])[0].get("status", "")
+        if isinstance(data.get("data"), list)
+        else data.get("status", "")
+    )
+    mapped = "restricted" if raw and raw.upper() not in ("OK", "ACTIVE", "NORMAL") else "active"
+    old = page.status
+    if page.status not in ("removed", "paused"):
+        page.status = mapped
+    await audit.log(
+        db, actor=actor, action="page_status.sync", entity="fanpage", entity_id=page.id,
+        summary=f"Integrity API: {raw or 'OK'} → {page.status} (trước: {old})",
+    )
+    return {"ok": True, "raw": raw, "mapped": mapped, "status": page.status, "changed": old != page.status}

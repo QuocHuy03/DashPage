@@ -10,7 +10,9 @@ import {
   LockOpen,
   MoreHorizontal,
   Plus,
+  RefreshCw,
   SendHorizontal,
+  UserPlus,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -56,6 +58,7 @@ import { cn } from "@/lib/utils"
 import { atLeast, useAuth } from "@/stores/auth"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { HoldingHistoryTab } from "@/components/fanpages/holding-history-tab"
+import { BulkAssignDialog } from "@/components/fanpages/bulk-assign-dialog"
 import { PageStatsDialog } from "@/components/fanpages/page-stats-dialog"
 import { PageTrafficTab } from "@/components/fanpages/page-traffic-tab"
 import { SuspendedTab } from "@/components/fanpages/suspended-tab"
@@ -477,6 +480,7 @@ function FanpagesPage() {
   const [editing, setEditing] = useState<Fanpage | null>(null)
   const [requesting, setRequesting] = useState<Fanpage | null>(null)
   const [viewing, setViewing] = useState<Fanpage | null>(null)
+  const [bulkAssign, setBulkAssign] = useState<Fanpage[] | null>(null)
 
   const { data, isLoading } = useQuery({ queryKey: qk.fanpages(), queryFn: () => ds.fanpages() })
 
@@ -500,6 +504,24 @@ function FanpagesPage() {
     success: "Đã gỡ page khỏi hệ thống (dữ liệu vẫn giữ để đối chiếu lương).",
     invalidate: [qk.fanpages(), qk.queues],
   })
+  /* Mot cuoc goi cho CA LO, khong phai N cuoc goi tu FE: backend bat loi tung
+     page nen mot page hong khong lam hong nhung page con lai, va bao cao lai
+     dung so da kiem. */
+  const bulkCheck = useAction({
+    run: (ids: number[]) => ds.bulkCheckToken(ids),
+    success: (r) =>
+      r.failed ? `Kiểm ${r.ok}/${r.total} page — ${r.failed} page lỗi.` : `Đã kiểm ${r.ok} page.`,
+    invalidate: [qk.fanpages(), qk.tokens(), qk.queues],
+  })
+  const bulkSync = useAction({
+    run: (ids: number[]) => ds.bulkSyncStatus(ids),
+    success: (r) =>
+      r.changed
+        ? `Hỏi ${r.ok}/${r.total} page — ${r.changed} page đổi trạng thái.`
+        : `Hỏi ${r.ok}/${r.total} page, không page nào đổi trạng thái.`,
+    invalidate: [qk.fanpages(), qk.queues],
+  })
+
   const syncStatus = useAction({
     run: (id: number) => ds.syncPageStatus(id),
     success: (r) => `Facebook báo: ${r.raw || "OK"} → ${r.status ?? "?"}`,
@@ -838,6 +860,36 @@ function FanpagesPage() {
         data={rows}
         columns={columns}
         loading={isLoading}
+        rowId={(p) => String(p.id)}
+        selection={
+          canSeeDeep
+            ? (picked, clear) => (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => bulkCheck.mutate(picked.map((p) => p.id), { onSuccess: clear })}
+                    disabled={bulkCheck.isPending}
+                  >
+                    <KeyRound className="size-4" />
+                    {bulkCheck.isPending ? "Đang kiểm…" : "Kiểm token"}
+                  </Button>
+                  {canManage ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => bulkSync.mutate(picked.map((p) => p.id), { onSuccess: clear })}
+                      disabled={bulkSync.isPending}
+                    >
+                      <RefreshCw className="size-4" />
+                      {bulkSync.isPending ? "Đang hỏi FB…" : "Đồng bộ trạng thái"}
+                    </Button>
+                  ) : null}
+                  <Button onClick={() => setBulkAssign(picked)}>
+                    <UserPlus className="size-4" /> Giao cho…
+                  </Button>
+                </>
+              )
+            : undefined
+        }
         searchPlaceholder="Tìm tên page hoặc page ID…"
         pageSize={25}
         emptyTitle={
@@ -954,6 +1006,14 @@ function FanpagesPage() {
       {/* key: thao han dialog khi doi page, neu khong thi lua chon cua page truoc
           con dinh lai — va prefill cua F-05-17 thanh vo nghia. */}
       <PageStatsDialog page={viewing} onClose={() => setViewing(null)} />
+
+      {bulkAssign ? (
+        <BulkAssignDialog
+          pages={bulkAssign}
+          onClose={() => setBulkAssign(null)}
+          onDone={() => setBulkAssign(null)}
+        />
+      ) : null}
 
       {requesting ? (
         <StatusRequestDialog

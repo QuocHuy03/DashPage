@@ -177,6 +177,17 @@ class AssignPageItem(BaseModel):
     daily_post_limit: int = Field(default=4, ge=1, le=100)
 
 
+class BulkPagesIn(BaseModel):
+    """Danh sach page de thao tac hang loat.
+
+    Co tran vi moi page la it nhat mot cuoc goi sang Facebook. Chon 240 page
+    roi bam mot phat la 240 request dong bo: cham, va dinh rate limit cua Meta
+    thi ca lo deu hong chu khong chi vai page cuoi.
+    """
+
+    fanpage_ids: list[int] = Field(min_length=1, max_length=50)
+
+
 class PageHolderIn(BaseModel):
     """F-05-35 — gan MOT nguoi vao MOT page."""
 

@@ -395,6 +395,13 @@ Phase A **chưa** cần: `token_sources`, `permission_heartbeats`, `spy_*_snapsh
   *thay thế toàn bộ*, nên muốn thêm một người vào một page thì phải đọc danh sách cũ, chèn
   rồi gửi lại — hai người thao tác cùng lúc là mất của người gửi trước. DELETE đi qua
   `holdings.remove` nên vẫn chốt `views_at_removal` vào lịch sử cầm page (F-05-28).
+- **`/fanpages/bulk/check-token` và `/fanpages/bulk/sync-status`** — thao tác hàng loạt,
+  trần **50 page/lần** vì mỗi page là ít nhất một cuộc gọi sang Facebook; chọn 240 page
+  bấm một phát là dính rate limit của Meta và cả lô hỏng chứ không chỉ vài page cuối.
+  Một page lỗi không làm hỏng cả lô: bắt lỗi từng page, trả về nguyên nhân riêng.
+  Quyền giữ đúng như nút trên từng dòng (leader / manager), không nghĩ ra luật mới.
+  Logic hỏi Page Integrity API đã tách khỏi router sang `services/facebook.sync_page_status`
+  để hai đường gọi (một page / hàng loạt) không lệch nhau.
 - **Bản ghi traffic phải gắn vào website, fanpage HOẶC bài viết.** Không trường nào
   bắt buộc riêng lẻ, nên trước đây `POST /traffic/records` với body rỗng tạo ra một
   dòng không thuộc về ai — nằm trong đúng bảng mà báo cáo và bảng lương đọc.
