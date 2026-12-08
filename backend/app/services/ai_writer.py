@@ -32,6 +32,20 @@ PROVIDERS: dict[str, tuple[str, str]] = {
     "gemini": ("https://generativelanguage.googleapis.com/v1beta", "gemini-2.0-flash"),
 }
 
+# F-04-08 — danh sach model cho dropdown; model khuyen dung (PROVIDERS) dung dau.
+PROVIDER_MODELS: dict[str, list[str]] = {
+    "openai": ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"],
+    "deepseek": ["deepseek-chat", "deepseek-reasoner"],
+    "openrouter": [
+        "openai/gpt-4o-mini",
+        "openai/gpt-4o",
+        "anthropic/claude-sonnet-4",
+        "google/gemini-2.0-flash-001",
+        "deepseek/deepseek-chat",
+    ],
+    "gemini": ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-pro"],
+}
+
 SYSTEM_PROMPT = (
     "Bạn là biên tập viên nội dung tiếng Việt. Viết bài chuẩn SEO, giọng tự nhiên, "
     "không nhồi từ khóa, không bịa số liệu. Trả về đúng định dạng:\n"
@@ -177,10 +191,18 @@ async def run_job(db: AsyncSession, job_id: int) -> AiJob:
     if job.post_id:
         post = (await db.execute(select(Post).where(Post.id == job.post_id))).scalar_one_or_none()
         if post is not None:
+            from app.services.content_html import text_word_count, to_post_html
+
             post.title = res.title or post.title
-            post.body = res.body
-            post.word_count = len(res.body.split())
+            # F-G-13: AI viet markdown -> doi sang HTML truoc khi luu, khong thi
+            # WordPress hien nguyen ky tu '#', '**'.
+            post.body = to_post_html(res.body)
+            post.word_count = text_word_count(post.body)
             post.ai_generated = True
+            # Tieu de that da co -> slug theo tieu de that (F-G-01).
+            from app.services.slug import refresh_post_slug
+
+            await refresh_post_slug(db, post)
     await db.commit()
     return job
 
@@ -194,7 +216,11 @@ def public_config(provider: str, model: str, base_url: str, has_key: bool, words
         "api_key_set": has_key,
         "target_words": words,
         "providers": {
-            name: {"base_url": url, "recommended_model": model_}
+            name: {
+                "base_url": url,
+                "recommended_model": model_,
+                "models": PROVIDER_MODELS.get(name, [model_]),
+            }
             for name, (url, model_) in PROVIDERS.items()
         },
     }

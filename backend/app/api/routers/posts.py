@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import BackgroundTasks, HTTPException, Query, Request, status
 from sqlalchemy import select
@@ -28,8 +28,9 @@ from app.schemas import (
     PostTransitionIn,
     PostUpdate,
 )
-from app.services import audit, publishing, stats, workflow
+from app.services import audit, content_html, publishing, stats, workflow
 from app.services.rbac import at_least
+from app.services.slug import refresh_post_slug
 
 router = CommitRouter(prefix="/posts", tags=["posts"])
 
@@ -45,9 +46,16 @@ def slugify(text: str) -> str:
 def date_range(preset: str | None, date_from: str | None, date_to: str | None):
     """F-07-02 — filter thoi gian. Moc ngay tinh theo gio cong ty."""
     if date_from or date_to:
-        f = datetime.fromisoformat(date_from) if date_from else None
-        t = datetime.fromisoformat(date_to) if date_to else None
-        return f, t
+        # Chi co ngay (YYYY-MM-DD) thi lay tron ngay theo gio cong ty — "Den 07/12"
+        # phai gom ca bai trong ngay 07/12, khong dung o 00:00.
+        def bound(v: str | None, end: bool):
+            if not v:
+                return None
+            if len(v) == 10:
+                return local_day_bounds(date.fromisoformat(v))[1 if end else 0]
+            return datetime.fromisoformat(v)
+
+        return bound(date_from, False), bound(date_to, True)
     if not preset or preset == "all":
         return None, None
     today = today_local()
@@ -167,6 +175,46 @@ async def audit_log(db: Db, user: RequireLeader, limit: int = 200) -> list[dict]
     ]
 
 
+@router.get("/recent-first-comments")
+async def recent_first_comments(
+    db: Db, user: Me, fanpage_id: int | None = None, limit: int = Query(default=20, ge=1, le=50)
+) -> list[dict]:
+    """F-G-05 — first comment gan day de dung lai, khong trung.
+
+    Co fanpage_id thi chi lay comment cua cac bai dang len fanpage CUNG ngon ngu
+    (comment tieng Anh khong dung cho page tieng Viet). Nhan vien chi thay comment
+    cua bai minh viet; leader tro len thay cua nguoi minh duoc xem.
+    """
+    q = (
+        select(Post.first_comment_text, Post.first_comment_link, Post.updated_at)
+        .where(Post.is_deleted.is_(False), Post.first_comment_text.is_not(None))
+        .order_by(Post.updated_at.desc())
+        .limit(limit * 5)
+    )
+    if fanpage_id is not None:
+        lang = (
+            await db.execute(select(Fanpage.language_id).where(Fanpage.id == fanpage_id))
+        ).scalar_one_or_none()
+        if lang is not None:
+            same_lang = select(Fanpage.id).where(Fanpage.language_id == lang)
+            q = q.where(Post.fanpage_id.in_(same_lang))
+    ids = await visible_ids(db, user)
+    if ids is not None:
+        q = q.where(Post.author_id.in_(ids))
+
+    out: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for text, link, _ in (await db.execute(q)).all():
+        key = ((text or "").strip(), (link or "").strip())
+        if not key[0] or key in seen:
+            continue
+        seen.add(key)
+        out.append({"text": key[0], "link": key[1] or None})
+        if len(out) >= limit:
+            break
+    return out
+
+
 @router.get("/{post_id}", response_model=PostDetailOut)
 async def get_post(db: Db, user: Me, post_id: int) -> PostDetailOut:
     post = await _get_post(db, post_id)
@@ -177,35 +225,56 @@ async def get_post(db: Db, user: Me, post_id: int) -> PostDetailOut:
 
 @router.get("/{post_id}/revisions", response_model=list[PostRevisionOut])
 async def revisions(db: Db, user: Me, post_id: int) -> list[PostRevisionOut]:
-    await _get_post(db, post_id)
-    rows = list(
-        (
-            await db.execute(
-                select(PostRevision)
-                .where(PostRevision.post_id == post_id)
-                .order_by(PostRevision.id.desc())
-            )
-        ).scalars()
-    )
-    return [PostRevisionOut.model_validate(r) for r in rows]
+    post = await _get_post(db, post_id)
+    # Cung luat voi xem chi tiet bai: tac gia hoac leader tro len.
+    if post.author_id != user.id and not at_least(user, "leader"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Không phải bài của bạn.")
+    rows = (
+        await db.execute(
+            select(PostRevision, User.full_name)
+            .outerjoin(User, User.id == PostRevision.actor_id)
+            .where(PostRevision.post_id == post_id)
+            .order_by(PostRevision.id.desc())
+        )
+    ).all()
+    return [
+        PostRevisionOut.model_validate(r).model_copy(update={"actor_name": name})
+        for r, name in rows
+    ]
 
 
 # ------------------------------------------------------------------ CRUD
 
 
+async def default_website(db, fanpage_id: int | None, website_id: int | None) -> int | None:
+    """F-07-16/21 — khong chon website thi lay website lien ket cua fanpage.
+
+    Truoc day khong form nao gui website_id nen bai khong bao gio day len
+    WordPress va link trong khong tu lay duoc link bai.
+    """
+    if website_id or not fanpage_id:
+        return website_id
+    return (
+        await db.execute(select(Fanpage.website_id).where(Fanpage.id == fanpage_id))
+    ).scalar_one_or_none()
+
+
 @router.post("", response_model=PostDetailOut, status_code=status.HTTP_201_CREATED)
 async def create_post(db: Db, user: Me, request: Request, payload: PostCreate) -> PostDetailOut:
     author_id = payload.author_id if (payload.author_id and at_least(user, "leader")) else user.id
-    body = payload.body or ""
+    # F-G-03/13: body luu HTML da loc; markdown / van ban tron duoc doi sang HTML.
+    body = content_html.to_post_html(payload.body)
     post = Post(
         title=payload.title,
         fanpage_title=payload.fanpage_title,
-        slug=payload.slug or slugify(payload.title),
+        # Tam thoi; refresh_post_slug ben duoi sinh slug that (F-G-01). payload.slug
+        # bi bo qua: slug tu dat thi traffic khong quy duoc ve tac gia.
+        slug=slugify(payload.title),
         status="draft",
         body=body,
         excerpt=payload.excerpt,
         fanpage_id=payload.fanpage_id,
-        website_id=payload.website_id,
+        website_id=await default_website(db, payload.fanpage_id, payload.website_id),
         cloaked_domain_id=payload.cloaked_domain_id,
         category_id=payload.category_id,
         author_id=author_id,
@@ -216,8 +285,9 @@ async def create_post(db: Db, user: Me, request: Request, payload: PostCreate) -
         first_comment_text=payload.first_comment_text,
         first_comment_link=payload.first_comment_link,
         scheduled_at=payload.scheduled_at,
-        word_count=len(body.split()),
+        word_count=content_html.text_word_count(body),
     )
+    await refresh_post_slug(db, post)
     db.add(post)
     await db.flush()
     db.add(
@@ -247,12 +317,18 @@ async def update_post(db: Db, user: Me, post_id: int, payload: PostUpdate) -> Po
             status.HTTP_409_CONFLICT, detail="Bài đã đăng, không sửa nội dung nữa."
         )
     changes = payload.model_dump(exclude_unset=True)
+    # Slug do he thong sinh (F-G-01), khong nhan tu client.
+    changes.pop("slug", None)
+    if "body" in changes:
+        changes["body"] = content_html.to_post_html(changes["body"])
     for k, v in changes.items():
         setattr(post, k, v)
+    if "fanpage_id" in changes and not post.website_id:
+        post.website_id = await default_website(db, post.fanpage_id, None)
     if "body" in changes:
-        post.word_count = len((post.body or "").split())
-    if "title" in changes and changes["title"]:
-        post.slug = post.slug or slugify(changes["title"])
+        post.word_count = content_html.text_word_count(post.body)
+    if changes.keys() & {"title", "fanpage_id", "author_id"}:
+        await refresh_post_slug(db, post)
     # Sua bai bi tu choi -> ve nhap de gui duyet lai (F-07-20).
     if post.status == "rejected":
         await workflow.transition_post(db, post=post, to="draft", actor=user, note="Sửa lại sau khi bị từ chối")

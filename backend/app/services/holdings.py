@@ -15,7 +15,9 @@ from __future__ import annotations
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.clock import local_day_bounds, now_utc
+from datetime import timedelta
+
+from app.core.clock import local_day_bounds, now_utc, today_local
 from app.models import Fanpage, PageHolding, Post, User
 
 
@@ -77,21 +79,29 @@ async def held_page_ids(db: AsyncSession, user_id: int) -> list[int]:
 
 
 async def list_holdings(db: AsyncSession, user_id: int) -> list[dict]:
-    """Cac page mot nguoi dang cam, kem chi tieu va so bai da dang hom nay."""
-    day_start, day_end = local_day_bounds()
-    posted_today = (
-        select(func.count(Post.id))
-        .where(
-            Post.fanpage_id == PageHolding.fanpage_id,
-            Post.author_id == PageHolding.user_id,
-            Post.status == "published",
-            Post.published_at >= day_start,
-            Post.published_at < day_end,
-            Post.is_deleted.is_(False),
+    """Cac page mot nguoi dang cam, kem chi tieu va so bai da dang hom nay /
+    tuan nay / thang nay (F-02-06). Moc tinh theo gio cong ty."""
+    today = today_local()
+    day_start, day_end = local_day_bounds(today)
+    week_start = local_day_bounds(today - timedelta(days=today.weekday()))[0]
+    month_start = local_day_bounds(today.replace(day=1))[0]
+
+    def posted_since(start):
+        return (
+            select(func.count(Post.id))
+            .where(
+                Post.fanpage_id == PageHolding.fanpage_id,
+                Post.author_id == PageHolding.user_id,
+                Post.status == "published",
+                Post.published_at >= start,
+                Post.published_at < day_end,
+                Post.is_deleted.is_(False),
+            )
+            .correlate(PageHolding)
+            .scalar_subquery()
         )
-        .correlate(PageHolding)
-        .scalar_subquery()
-    )
+
+    posted_today = posted_since(day_start)
     q = (
         select(
             PageHolding.id,
@@ -103,6 +113,8 @@ async def list_holdings(db: AsyncSession, user_id: int) -> list[dict]:
             Fanpage.page_id,
             Fanpage.status,
             posted_today.label("posted_today"),
+            posted_since(week_start).label("posted_week"),
+            posted_since(month_start).label("posted_month"),
         )
         .join(Fanpage, Fanpage.id == PageHolding.fanpage_id)
         .where(PageHolding.user_id == user_id, PageHolding.removed_at.is_(None))
@@ -119,6 +131,8 @@ async def list_holdings(db: AsyncSession, user_id: int) -> list[dict]:
             "daily_post_limit": r.daily_post_limit,
             "posted_today": int(r.posted_today or 0),
             "missing_today": max(0, r.daily_post_limit - int(r.posted_today or 0)),
+            "posted_week": int(r.posted_week or 0),
+            "posted_month": int(r.posted_month or 0),
             "role_on_page": r.role_on_page,
             "assigned_at": r.assigned_at,
         }

@@ -1,16 +1,19 @@
-import { useMemo, useState } from "react"
+import { lazy, Suspense, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import {
   CheckCircle2,
   Copy,
   Film,
+  History,
   Image,
+  ImagePlus,
   Link2,
   MoreHorizontal,
   Plus,
   Send,
   ShieldAlert,
+  Trash2,
   Upload,
   XCircle,
 } from "lucide-react"
@@ -42,7 +45,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { PageHeader } from "@/components/common/page-header"
@@ -50,14 +52,104 @@ import { DataTable } from "@/components/common/data-table"
 import { PostStatusBadge } from "@/components/common/status-badge"
 import { useAction } from "@/hooks/use-action"
 import { POST_STATUS_LABEL } from "@/lib/labels"
+import { errMessage } from "@/lib/api"
 import { ds } from "@/lib/data-source"
 import { qk } from "@/lib/query"
 import type { DtColumn } from "@/lib/table"
-import { date, n, nc, relative } from "@/lib/format"
+import { date, dateTime, n, nc, relative } from "@/lib/format"
 import { atLeast, useAuth } from "@/stores/auth"
 import type { Post, PostStatus } from "@/types"
 
 const FB_WRAP = "https://l.facebook.com/l.php?u="
+
+/** TinyMCE ~1MB: chi tai khi mo form soan bai. */
+const RichEditor = lazy(() => import("@/components/editor/rich-editor"))
+
+function htmlText(html: string): string {
+  return (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "").trim()
+}
+
+/** Dem tu tren chu that cua HTML, khong dem the. */
+function wordCount(html: string): number {
+  const t = htmlText(html)
+  return t ? t.split(/\s+/).length : 0
+}
+
+/* F-07-02 — loc thoi gian; "custom" dung o Tu/Den. */
+const RANGES = [
+  { value: "all", label: "Tất cả" },
+  { value: "today", label: "Hôm nay" },
+  { value: "yesterday", label: "Hôm qua" },
+  { value: "week", label: "Tuần này" },
+  { value: "month", label: "Tháng này" },
+  { value: "custom", label: "Tùy chọn" },
+]
+
+const PREVIEW_CHARS = 280
+
+/**
+ * F-07-04 — xem nhanh noi dung ngay trong bang. Danh sach khong kem than bai
+ * (bai dai, ca trang se nang), nen chi tai bai khi bam mo.
+ */
+function ContentPreview({ id }: { id: number }) {
+  const [open, setOpen] = useState(false)
+  const [full, setFull] = useState(false)
+  const detail = useQuery({
+    queryKey: qk.post(id),
+    queryFn: () => ds.post(id),
+    enabled: open,
+  })
+  const text = useMemo(() => htmlText(String(detail.data?.body ?? "")), [detail.data])
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
+        onClick={() => setOpen(true)}
+      >
+        Xem nội dung
+      </button>
+    )
+  }
+  if (detail.isLoading) return <p className="text-muted-foreground text-xs">Đang tải…</p>
+  const long = text.length > PREVIEW_CHARS
+  return (
+    <div className="mt-1 max-w-[26rem] text-xs leading-relaxed whitespace-pre-line">
+      {text ? (full || !long ? text : `${text.slice(0, PREVIEW_CHARS).trimEnd()}…`) : (
+        <span className="text-muted-foreground italic">Bài chưa có nội dung.</span>
+      )}{" "}
+      {long ? (
+        <button
+          type="button"
+          className="text-primary font-medium hover:underline"
+          onClick={() => setFull((v) => !v)}
+        >
+          {full ? "Thu gọn" : "Xem thêm"}
+        </button>
+      ) : null}
+      {!long || !full ? (
+        <button
+          type="button"
+          className="text-muted-foreground ml-2 hover:underline"
+          onClick={() => {
+            setOpen(false)
+            setFull(false)
+          }}
+        >
+          Ẩn
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * Menu / hop thoai cua TinyMCE (chen link, chon kieu chu…) gan vao <body>, nam
+ * NGOAI dialog. Bam vao do khong duoc tinh la "bam ra ngoai" de dong form.
+ */
+function insideEditorUi(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest(".tox, .tox-tinymce-aux"))
+}
 
 interface EditorInitial {
   title: string
@@ -65,6 +157,7 @@ interface EditorInitial {
   body: string
   thumb: string
   fanpageId: string
+  websiteId: string
   cloakedId: string
   publishType: string
   scheduledAt: string
@@ -78,6 +171,7 @@ const EMPTY_INITIAL: EditorInitial = {
   body: "",
   thumb: "",
   fanpageId: "",
+  websiteId: "",
   cloakedId: "",
   publishType: "auto",
   scheduledAt: "",
@@ -92,6 +186,7 @@ function toInitial(d: Record<string, unknown>): EditorInitial {
     body: String(d.body ?? ""),
     thumb: String(d.thumbnail_url ?? ""),
     fanpageId: d.fanpage_id ? String(d.fanpage_id) : "",
+    websiteId: d.website_id ? String(d.website_id) : "",
     cloakedId: d.cloaked_domain_id ? String(d.cloaked_domain_id) : "",
     publishType: String(d.publish_type ?? "auto"),
     scheduledAt: d.scheduled_at ? String(d.scheduled_at).slice(0, 16) : "",
@@ -120,6 +215,7 @@ function PostForm({
   const [thumb, setThumb] = useState(initial.thumb)
   const [fanpageId, setFanpageId] = useState(initial.fanpageId)
   const [cloakedId, setCloakedId] = useState(initial.cloakedId)
+  const [websiteId, setWebsiteId] = useState(initial.websiteId)
   const [publishType, setPublishType] = useState(initial.publishType)
   const [scheduledAt, setScheduledAt] = useState(initial.scheduledAt)
   const [fcText, setFcText] = useState(initial.fcText)
@@ -127,12 +223,43 @@ function PostForm({
 
   const pages = useQuery({ queryKey: qk.fanpages(), queryFn: () => ds.fanpages() })
   const cloaked = useQuery({ queryKey: qk.cloaked, queryFn: ds.cloakedDomains })
+  const sites = useQuery({ queryKey: qk.websites, queryFn: ds.websites })
+  /* F-07-16/21 — doi fanpage thi website mac dinh theo website lien ket cua page
+     (backend cung tu dien neu de trong). */
+  const pickFanpage = (id: string) => {
+    setFanpageId(id)
+    const linked = pages.data?.find((p) => String(p.id) === id)?.website_id
+    if (linked) setWebsiteId(String(linked))
+  }
+  const recentFc = useQuery({
+    queryKey: qk.recentFirstComments(Number(fanpageId) || 0),
+    queryFn: () => ds.recentFirstComments(Number(fanpageId) || undefined),
+  })
+
+  const thumbInput = useRef<HTMLInputElement>(null)
+  const [thumbUploading, setThumbUploading] = useState(false)
+  const uploadThumb = async (file: File | undefined) => {
+    if (!file) return
+    setThumbUploading(true)
+    try {
+      const res = await ds.upload(file, file.name)
+      setThumb(res.url)
+      toast.success("Đã tải ảnh thumbnail.")
+    } catch (e) {
+      // Interceptor chi bao loi 5xx; 413 (qua lon) / 415 (khong phai anh) bao o day.
+      toast.error("Không tải được ảnh", { description: errMessage(e) })
+    } finally {
+      setThumbUploading(false)
+      if (thumbInput.current) thumbInput.current.value = ""
+    }
+  }
 
   const payload = () => ({
     title,
     fanpage_title: fanpageTitle || null,
     body,
     fanpage_id: fanpageId ? Number(fanpageId) : null,
+    website_id: websiteId ? Number(websiteId) : null,
     cloaked_domain_id: cloakedId ? Number(cloakedId) : null,
     thumbnail_url: thumb || null,
     publish_type: publishType,
@@ -150,8 +277,20 @@ function PostForm({
   })
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+    // modal={false}: dialog modal cua Radix khoa focus trong dialog, nen o nhap cua
+    // hop thoai TinyMCE (gan vao body) khong go duoc. Nen mo tu ve ben duoi.
+    <Dialog open modal={false} onOpenChange={(o) => !o && onClose()}>
+      <div className="fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
+      <DialogContent
+        className="max-h-[92vh] overflow-y-auto sm:max-w-4xl"
+        // Khong dong form khi bam ra ngoai: mat ca bai dang viet. Dong bang nut Huy / X.
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => {
+          if (insideEditorUi(e.target) || insideEditorUi(document.activeElement)) {
+            e.preventDefault()
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{editing ? "Biên tập bài" : "Viết bài mới"}</DialogTitle>
           <DialogDescription>
@@ -174,25 +313,25 @@ function PostForm({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="pbody">
+            <Label>
               Nội dung{" "}
-              <span className="text-muted-foreground num text-xs">
-                {body.trim() ? body.trim().split(/\s+/).length : 0} từ
-              </span>
+              <span className="text-muted-foreground num text-xs">{wordCount(body)} từ</span>
             </Label>
-            <Textarea
-              id="pbody"
-              rows={10}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              className="font-mono text-xs"
-            />
+            <Suspense
+              fallback={<div className="bg-muted h-105 animate-pulse rounded-md" />}
+            >
+              <RichEditor value={body} onChange={setBody} />
+            </Suspense>
+            <p className="text-muted-foreground text-xs">
+              Dán hoặc kéo ảnh vào là tự tải lên. Nút <ImagePlus className="inline size-3" />{" "}
+              “Chèn nhiều ảnh” trên thanh công cụ chọn được nhiều ảnh một lúc.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
               <Label htmlFor="ppage">Fanpage mục tiêu (bắt buộc khi đăng)</Label>
-              <Select value={fanpageId} onValueChange={setFanpageId}>
+              <Select value={fanpageId} onValueChange={pickFanpage}>
                 <SelectTrigger id="ppage">
                   <SelectValue placeholder="Chọn fanpage…" />
                 </SelectTrigger>
@@ -200,6 +339,21 @@ function PostForm({
                   {(pages.data ?? []).slice(0, 300).map((p) => (
                     <SelectItem key={p.id} value={String(p.id)}>
                       {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="psite">Website (đẩy WordPress)</Label>
+              <Select value={websiteId} onValueChange={setWebsiteId}>
+                <SelectTrigger id="psite">
+                  <SelectValue placeholder="Theo website của fanpage" />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {(sites.data ?? []).map((w) => (
+                    <SelectItem key={w.id} value={String(w.id)}>
+                      {w.domain}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -223,8 +377,37 @@ function PostForm({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="pthumb">Ảnh thumbnail (URL)</Label>
-            <Input id="pthumb" value={thumb} onChange={(e) => setThumb(e.target.value)} />
+            <Label htmlFor="pthumb">Ảnh thumbnail</Label>
+            <div className="flex gap-2">
+              <Input
+                id="pthumb"
+                value={thumb}
+                onChange={(e) => setThumb(e.target.value)}
+                placeholder="Dán URL hoặc bấm Tải ảnh"
+              />
+              <input
+                ref={thumbInput}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                className="hidden"
+                onChange={(e) => uploadThumb(e.target.files?.[0])}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => thumbInput.current?.click()}
+                disabled={thumbUploading}
+              >
+                <Upload className="size-4" /> {thumbUploading ? "Đang tải…" : "Tải ảnh"}
+              </Button>
+            </div>
+            {thumb ? (
+              <img
+                src={thumb}
+                alt="Thumbnail"
+                className="h-24 w-auto self-start rounded-md border object-cover"
+              />
+            ) : null}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -253,12 +436,45 @@ function PostForm({
 
           <div className="grid gap-2">
             <Label htmlFor="pfc">First comment</Label>
-            <Input
-              id="pfc"
-              value={fcText}
-              onChange={(e) => setFcText(e.target.value)}
-              placeholder="Link bài đầy đủ ở đây"
-            />
+            <div className="flex gap-2">
+              <Input
+                id="pfc"
+                value={fcText}
+                onChange={(e) => setFcText(e.target.value)}
+                placeholder="Link bài đầy đủ ở đây"
+              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!(recentFc.data ?? []).length}
+                    title="Dùng lại first comment gần đây (cùng ngôn ngữ với fanpage)"
+                  >
+                    <History className="size-4" /> Gần đây
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-72 w-80 overflow-y-auto">
+                  {(recentFc.data ?? []).map((c, i) => (
+                    <DropdownMenuItem
+                      key={i}
+                      className="flex-col items-start gap-0.5"
+                      onSelect={() => {
+                        setFcText(c.text)
+                        if (c.link) setFcLink(c.link)
+                      }}
+                    >
+                      <span className="line-clamp-2 text-sm">{c.text}</span>
+                      {c.link ? (
+                        <span className="text-muted-foreground w-full truncate text-xs">
+                          {c.link}
+                        </span>
+                      ) : null}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
             <div className="flex gap-2">
               <Input
                 value={fcLink}
@@ -343,6 +559,107 @@ function PostEditor({
   )
 }
 
+/* Lich su chuyen trang thai cua bai (post_revisions): ai doi, tu dau sang dau, ghi chu. */
+function RevisionsDialog({ post, onClose }: { post: Post | null; onClose: () => void }) {
+  const revs = useQuery({
+    queryKey: ["posts", "revisions", post?.id ?? 0],
+    queryFn: () => ds.postRevisions(post!.id),
+    enabled: post !== null,
+  })
+  const label = (v: unknown) =>
+    v ? (POST_STATUS_LABEL[v as PostStatus] ?? String(v)) : "—"
+  return (
+    <Dialog open={post !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Lịch sử bài viết</DialogTitle>
+          <DialogDescription className="line-clamp-2">{post?.title}</DialogDescription>
+        </DialogHeader>
+        <ol className="max-h-[60vh] space-y-3 overflow-y-auto text-sm">
+          {(revs.data ?? []).map((r) => (
+            <li key={String(r.id)} className="border-l-2 pl-3">
+              <div className="font-medium">
+                {label(r.from_status)} → {label(r.to_status)}
+              </div>
+              <div className="text-muted-foreground text-xs">
+                {String(r.actor_name ?? "Hệ thống")} · {dateTime(String(r.created_at))}
+              </div>
+              {r.note ? <p className="mt-1 text-xs italic">“{String(r.note)}”</p> : null}
+            </li>
+          ))}
+          {!revs.isLoading && !revs.data?.length ? (
+            <li className="text-muted-foreground">Chưa có thay đổi nào.</li>
+          ) : null}
+        </ol>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const POST_ACTION_LABEL: Record<string, string> = {
+  "post.create": "Tạo bài",
+  "post.update": "Sửa bài",
+  "post.delete": "Xóa bài",
+  "post.pending": "Gửi duyệt",
+  "post.approved": "Duyệt bài",
+  "post.rejected": "Từ chối",
+  "post.published": "Đăng bài",
+  "post.draft": "Về nháp",
+}
+
+/* F-X3-03 — log phan phoi bai, leader tro len. */
+function DistributionLogDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const logs = useQuery({
+    queryKey: qk.postLogs(200),
+    queryFn: () => ds.postLogs(200),
+    enabled: open,
+  })
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Log phân phối bài</DialogTitle>
+          <DialogDescription>200 thao tác gần nhất trên bài viết.</DialogDescription>
+        </DialogHeader>
+        <div className="max-h-[65vh] overflow-y-auto rounded-md border">
+          <table className="w-full text-sm">
+            <thead className="text-muted-foreground bg-muted/40 sticky top-0 text-xs">
+              <tr>
+                <th className="px-3 py-2 text-left font-medium">Thời gian</th>
+                <th className="px-3 py-2 text-left font-medium">Người làm</th>
+                <th className="px-3 py-2 text-left font-medium">Thao tác</th>
+                <th className="px-3 py-2 text-left font-medium">Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(logs.data ?? []).map((l) => (
+                <tr key={l.id} className="border-t align-top">
+                  <td className="px-3 py-2 whitespace-nowrap">{dateTime(l.created_at)}</td>
+                  <td className="px-3 py-2">{l.actor_name ?? "Hệ thống"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    {POST_ACTION_LABEL[l.action] ?? l.action}
+                  </td>
+                  <td className="text-muted-foreground px-3 py-2">
+                    {l.summary}
+                    {l.post_id ? <span className="ml-1 text-xs">(#{l.post_id})</span> : null}
+                  </td>
+                </tr>
+              ))}
+              {!logs.isLoading && !logs.data?.length ? (
+                <tr>
+                  <td colSpan={4} className="text-muted-foreground px-3 py-6 text-center">
+                    Chưa có thao tác nào.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function ManualLinkDialog({ post, onClose }: { post: Post | null; onClose: () => void }) {
   const [link, setLink] = useState("")
   const confirm = useAction({
@@ -399,8 +716,42 @@ export default function PostsPage() {
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<Post | null>(null)
   const [manual, setManual] = useState<Post | null>(null)
+  const [history, setHistory] = useState<Post | null>(null)
+  const logOpen = canApprove && params.get("log") === "1"
+  const setLogOpen = (o: boolean) => {
+    const next = new URLSearchParams(params)
+    if (o) next.set("log", "1")
+    else next.delete("log")
+    setParams(next, { replace: true })
+  }
+  const remove = useAction({
+    run: (id: number) => ds.deletePost(id),
+    success: "Đã xóa bài.",
+    invalidate: [qk.posts(), qk.queues],
+  })
 
-  const { data, isLoading } = useQuery({ queryKey: qk.posts(), queryFn: () => ds.posts() })
+  const range = params.get("range") ?? "all"
+  const from = params.get("from") ?? ""
+  const to = params.get("to") ?? ""
+  const query = useMemo(
+    () =>
+      range === "custom"
+        ? { date_from: from || undefined, date_to: to || undefined }
+        : { preset: range === "all" ? undefined : range },
+    [range, from, to],
+  )
+  const setParam = (key: string, value: string, empty = "") => {
+    const next = new URLSearchParams(params)
+    if (value === empty) next.delete(key)
+    else next.set(key, value)
+    setParams(next, { replace: true })
+  }
+
+  const { data, isLoading } = useQuery({
+    queryKey: qk.posts(query),
+    queryFn: () => ds.posts(query),
+    placeholderData: keepPreviousData,
+  })
 
   const transition = useAction({
     run: (args: { id: number; to: string; note?: string }) =>
@@ -478,6 +829,7 @@ export default function PostsPage() {
                 Lý do: {row.original.reject_reason}
               </p>
             ) : null}
+            <ContentPreview id={row.original.id} />
           </div>
         ),
       },
@@ -619,13 +971,27 @@ export default function PostsPage() {
                 >
                   <Copy className="size-4" /> Copy First Comment
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setHistory(post)}>
+                  <History className="size-4" /> Lịch sử
+                </DropdownMenuItem>
+                {/* Backend: tac gia hoac leader tro len (soft-delete). */}
+                {mine || canApprove ? (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => {
+                      if (window.confirm(`Xóa bài "${post.title}"?`)) remove.mutate(post.id)
+                    }}
+                  >
+                    <Trash2 className="size-4" /> Xóa bài
+                  </DropdownMenuItem>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           )
         },
       },
     ],
-    [canApprove, publish, transition, user?.id],
+    [canApprove, publish, remove, transition, user?.id],
   )
 
   return (
@@ -635,14 +1001,21 @@ export default function PostsPage() {
         description="Luồng: nháp → chờ duyệt → đã duyệt → đã đăng. Writer không tự duyệt bài mình, và cổng chặn được kiểm lại ở backend."
         feature="F-07"
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null)
-              setEditorOpen(true)
-            }}
-          >
-            <Plus className="size-4" /> Viết bài mới
-          </Button>
+          <>
+            {canApprove ? (
+              <Button variant="outline" onClick={() => setLogOpen(true)}>
+                <History className="size-4" /> Log phân phối
+              </Button>
+            ) : null}
+            <Button
+              onClick={() => {
+                setEditing(null)
+                setEditorOpen(true)
+              }}
+            >
+              <Plus className="size-4" /> Viết bài mới
+            </Button>
+          </>
         }
       >
         <Tabs
@@ -683,7 +1056,45 @@ export default function PostsPage() {
         columns={columns}
         loading={isLoading}
         searchPlaceholder="Tìm tiêu đề bài viết…"
-        emptyTitle="Chưa có bài nào ở trạng thái này"
+        emptyTitle={
+          range === "all" ? "Chưa có bài nào ở trạng thái này" : "Không có bài nào trong khoảng này"
+        }
+        toolbar={
+          <>
+            <Select value={range} onValueChange={(v) => setParam("range", v, "all")}>
+              <SelectTrigger className="w-36" aria-label="Lọc theo thời gian">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {RANGES.map((r) => (
+                  <SelectItem key={r.value} value={r.value}>
+                    {r.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {range === "custom" ? (
+              <>
+                <Input
+                  type="date"
+                  className="w-40"
+                  aria-label="Từ ngày"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(e) => setParam("from", e.target.value)}
+                />
+                <Input
+                  type="date"
+                  className="w-40"
+                  aria-label="Đến ngày"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => setParam("to", e.target.value)}
+                />
+              </>
+            ) : null}
+          </>
+        }
       />
 
       <PostEditor
@@ -696,6 +1107,8 @@ export default function PostsPage() {
         }}
       />
       <ManualLinkDialog post={manual} onClose={() => setManual(null)} />
+      <RevisionsDialog post={history} onClose={() => setHistory(null)} />
+      <DistributionLogDialog open={logOpen} onClose={() => setLogOpen(false)} />
     </>
   )
 }

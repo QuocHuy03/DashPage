@@ -70,6 +70,8 @@ function WebsiteFormDialog({
   const [ads, setAds] = useState(site?.ads_domain ?? "")
   const [ga4, setGa4] = useState(site?.ga4_property_id ?? "")
   const [status, setStatus] = useState<string>(site?.status ?? "building")
+  const [advertiser, setAdvertiser] = useState(site?.advertiser ?? "")
+  const [countryId, setCountryId] = useState(site?.country_id ? String(site.country_id) : "all")
   const [wpUser, setWpUser] = useState("")
   const [wpPass, setWpPass] = useState("")
 
@@ -80,6 +82,8 @@ function WebsiteFormDialog({
         wrap_domain: wrap || null,
         ads_domain: ads || null,
         ga4_property_id: ga4 || null,
+        advertiser: advertiser.trim() || null,
+        country_id: countryId === "all" ? null : Number(countryId),
         status,
         wp_user: wpUser || null,
         ...(wpPass ? { wp_app_password: wpPass } : {}),
@@ -119,6 +123,28 @@ function WebsiteFormDialog({
             <div className="grid gap-2">
               <Label htmlFor="wads">Domain hiển thị Ads</Label>
               <Input id="wads" value={ads} onChange={(e) => setAds(e.target.value)} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="wadv">Nhà quảng cáo</Label>
+              <Input
+                id="wadv"
+                value={advertiser}
+                onChange={(e) => setAdvertiser(e.target.value)}
+                placeholder="AdSense, Ezoic…"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="wcountry">Quốc gia</Label>
+              <CatalogSelect
+                id="wcountry"
+                kind="country"
+                label="Quốc gia"
+                value={countryId}
+                onChange={setCountryId}
+                emptyLabel="—"
+              />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -181,13 +207,64 @@ function WebsiteFormDialog({
   )
 }
 
+/* F-06-09 — 3 truc loc domain boc, lay tu Danh muc. */
+const GEO = [
+  { kind: "niche", label: "Chủ đề" },
+  { kind: "country", label: "Quốc gia" },
+  { kind: "language", label: "Ngôn ngữ" },
+] as const
+type GeoKind = (typeof GEO)[number]["kind"]
+const NO_GEO: Record<GeoKind, string> = { niche: "all", country: "all", language: "all" }
+
+function CatalogSelect({
+  kind,
+  label,
+  value,
+  onChange,
+  emptyLabel,
+  id,
+}: {
+  kind: GeoKind
+  label: string
+  value: string
+  onChange: (v: string) => void
+  /** gia tri "all" hien chu nay */
+  emptyLabel: string
+  id?: string
+}) {
+  const items = useQuery({ queryKey: qk.catalog({ kind }), queryFn: () => ds.catalog({ kind }) })
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger id={id} className="min-w-36" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="max-h-72">
+        <SelectItem value="all">{emptyLabel}</SelectItem>
+        {(items.data ?? []).map((c) => (
+          <SelectItem key={c.id} value={String(c.id)}>
+            {c.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 function CloakedDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [domain, setDomain] = useState("")
   const [websiteId, setWebsiteId] = useState("")
+  const [geo, setGeo] = useState<Record<GeoKind, string>>(NO_GEO)
   const sites = useQuery({ queryKey: qk.websites, queryFn: ds.websites })
 
   const create = useAction({
-    run: () => ds.createCloaked({ domain, website_id: Number(websiteId) }),
+    run: () =>
+      ds.createCloaked({
+        domain,
+        website_id: Number(websiteId),
+        ...Object.fromEntries(
+          GEO.map((g) => [`${g.kind}_id`, geo[g.kind] === "all" ? null : Number(geo[g.kind])]),
+        ),
+      }),
     success: "Đã thêm domain bọc.",
     invalidate: [qk.cloaked],
     onDone: onClose,
@@ -228,6 +305,21 @@ function CloakedDialog({ open, onClose }: { open: boolean; onClose: () => void }
               </SelectContent>
             </Select>
           </div>
+          <div className="grid grid-cols-3 gap-3">
+            {GEO.map((g) => (
+              <div key={g.kind} className="grid gap-2">
+                <Label htmlFor={`c-${g.kind}`}>{g.label}</Label>
+                <CatalogSelect
+                  id={`c-${g.kind}`}
+                  kind={g.kind}
+                  label={g.label}
+                  value={geo[g.kind]}
+                  onChange={(v) => setGeo((x) => ({ ...x, [g.kind]: v }))}
+                  emptyLabel="—"
+                />
+              </div>
+            ))}
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -252,6 +344,7 @@ export default function WebsitesPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Website | null>(null)
   const [cloakedOpen, setCloakedOpen] = useState(false)
+  const [geoFilter, setGeoFilter] = useState<Record<GeoKind, string>>(NO_GEO)
 
   const { data, isLoading } = useQuery({ queryKey: qk.websites, queryFn: ds.websites })
   const cloaked = useQuery({ queryKey: qk.cloaked, queryFn: ds.cloakedDomains })
@@ -273,6 +366,13 @@ export default function WebsitesPage() {
   const remove = useAction({
     run: (id: number) => ds.deleteWebsite(id),
     success: "Đã xóa website.",
+    invalidate: [qk.websites],
+  })
+  // F-04-17 — doi trang thai ngay tren bang, khong can mo form sua.
+  const setStatus = useAction({
+    run: ({ id, status }: { id: number; status: Website["status"] }) =>
+      ds.updateWebsite(id, { status }),
+    success: (_r, a) => `Đã chuyển sang "${STATUS[a.status].label}".`,
     invalidate: [qk.websites],
   })
   const removeCloaked = useAction({
@@ -322,11 +422,37 @@ export default function WebsitesPage() {
         meta: { label: "Trạng thái" },
         cell: ({ row }) => {
           const s = STATUS[row.original.status]
+          const badge = (
+            <Badge variant="outline" className={`font-normal ${s.className}`}>
+              {s.label}
+            </Badge>
+          )
           return (
             <div className="space-y-0.5">
-              <Badge variant="outline" className={`font-normal ${s.className}`}>
-                {s.label}
-              </Badge>
+              {canManage ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    className="cursor-pointer rounded-md"
+                    aria-label={`Đổi trạng thái ${row.original.domain}`}
+                    disabled={setStatus.isPending}
+                  >
+                    {badge}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {(Object.keys(STATUS) as Website["status"][]).map((k) => (
+                      <DropdownMenuItem
+                        key={k}
+                        disabled={k === row.original.status}
+                        onClick={() => setStatus.mutate({ id: row.original.id, status: k })}
+                      >
+                        {STATUS[k].label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                badge
+              )}
               {row.original.last_ping_at ? (
                 <p className="text-muted-foreground text-xs">
                   ping {relative(row.original.last_ping_at)}
@@ -347,6 +473,20 @@ export default function WebsitesPage() {
             <Badge variant="outline" className="border-critical/40 text-critical bg-critical/10">
               chưa gắn
             </Badge>
+          ),
+      },
+      {
+        accessorKey: "advertiser",
+        header: "Nhà QC · Quốc gia",
+        meta: { label: "Nhà QC · Quốc gia" },
+        cell: ({ row }) =>
+          row.original.advertiser || row.original.country_name ? (
+            <span className="text-sm">
+              {row.original.advertiser ?? "—"}
+              <span className="text-muted-foreground"> · {row.original.country_name ?? "—"}</span>
+            </span>
+          ) : (
+            <span className="text-muted-foreground text-sm">—</span>
           ),
       },
       {
@@ -423,7 +563,7 @@ export default function WebsitesPage() {
         ),
       },
     ],
-    [canManage, ping, remove],
+    [canManage, ping, remove, setStatus],
   )
 
   const cloakedColumns: DtColumn<CloakedDomain>[] = [
@@ -440,6 +580,16 @@ export default function WebsitesPage() {
       meta: { label: "Trỏ về" },
       cell: ({ row }) => row.original.website_domain ?? `#${row.original.website_id}`,
     },
+    ...GEO.map(
+      (g): DtColumn<CloakedDomain> => ({
+        id: g.kind,
+        accessorFn: (r) => r[`${g.kind}_name`] ?? "",
+        header: g.label,
+        meta: { label: g.label },
+        cell: ({ row }) =>
+          row.original[`${g.kind}_name`] ?? <span className="text-muted-foreground">—</span>,
+      }),
+    ),
     {
       accessorKey: "is_active",
       header: "Đang dùng",
@@ -592,8 +742,26 @@ export default function WebsitesPage() {
 
         <TabsContent value="cloaked" className="mt-4">
           <DataTable
-            data={cloaked.data ?? []}
+            data={(cloaked.data ?? []).filter((c) =>
+              GEO.every(
+                (g) => geoFilter[g.kind] === "all" || String(c[`${g.kind}_id`]) === geoFilter[g.kind],
+              ),
+            )}
             columns={cloakedColumns}
+            toolbar={
+              <>
+                {GEO.map((g) => (
+                  <CatalogSelect
+                    key={g.kind}
+                    kind={g.kind}
+                    label={`Lọc theo ${g.label.toLowerCase()}`}
+                    value={geoFilter[g.kind]}
+                    onChange={(v) => setGeoFilter((x) => ({ ...x, [g.kind]: v }))}
+                    emptyLabel={`Mọi ${g.label.toLowerCase()}`}
+                  />
+                ))}
+              </>
+            }
             loading={cloaked.isLoading}
             searchPlaceholder="Tìm domain bọc…"
             pageSize={25}

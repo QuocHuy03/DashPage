@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import date
 
 from fastapi import HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 
 from app.api.deps import Db, Me, RequireAdmin, RequireLeader, RequireManager
 from app.api.route import CommitRouter
+from app.core.clock import local_day_bounds
 from app.models import (
     ActivityLog,
     CatalogItem,
@@ -305,6 +307,86 @@ async def list_logs(
                 r.actor_name = names.get(r.actor_id)
 
     return [ActivityLogOut.model_validate(r) for r in rows]
+
+
+@logs.get("/logins")
+async def login_history(
+    db: Db,
+    user: RequireAdmin,
+    q: str | None = None,
+    result: str = Query(default="all", pattern="^(all|ok|failed)$"),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    limit: int = Query(default=500, ge=1, le=2000),
+    offset: int = Query(default=0, ge=0),
+) -> dict:
+    """F-G-04 — lich su dang nhap (ca thanh cong lan that bai).
+
+    q tim trong ten nguoi / noi dung (co email da go) / IP. Tra {items, total}
+    de UI biet con bao nhieu dong ngoai trang dang xem.
+    """
+    actions = {
+        "all": ("auth.login", "auth.login_failed"),
+        "ok": ("auth.login",),
+        "failed": ("auth.login_failed",),
+    }[result]
+    cond: list[ColumnElement[bool]] = [ActivityLog.action.in_(actions)]
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        cond.append(
+            or_(
+                ActivityLog.actor_name.ilike(like),
+                ActivityLog.summary.ilike(like),
+                ActivityLog.ip.ilike(like),
+            )
+        )
+    if date_from:
+        cond.append(ActivityLog.created_at >= local_day_bounds(date_from)[0])
+    if date_to:
+        cond.append(ActivityLog.created_at < local_day_bounds(date_to)[1])
+
+    total = (await db.execute(select(func.count(ActivityLog.id)).where(*cond))).scalar_one()
+    rows = list(
+        (
+            await db.execute(
+                select(ActivityLog)
+                .where(*cond)
+                .order_by(ActivityLog.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+        ).scalars()
+    )
+
+    def uid_of(r: ActivityLog) -> int | None:
+        if r.action == "auth.login":
+            return r.actor_id
+        # That bai: khong co actor, id tai khoan (neu co) nam o entity_id.
+        return int(r.entity_id) if r.entity_id and r.entity_id.isdigit() else None
+
+    ids = {uid for r in rows if (uid := uid_of(r)) is not None}
+    names = (
+        dict((await db.execute(select(User.id, User.full_name).where(User.id.in_(ids)))).all())
+        if ids
+        else {}
+    )
+    return {
+        "total": int(total),
+        "items": [
+            {
+                "id": r.id,
+                "created_at": r.created_at,
+                "ok": r.action == "auth.login",
+                "user_id": uid_of(r),
+                "user_name": r.actor_name or names.get(uid_of(r)),
+                "login": (r.payload or {}).get("login"),
+                "reason": (r.payload or {}).get("reason"),
+                "summary": r.summary,
+                "ip": r.ip,
+            }
+            for r in rows
+        ],
+    }
 
 
 notifications = CommitRouter(prefix="/notifications")

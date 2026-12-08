@@ -13,7 +13,15 @@ from sqlalchemy import func, select
 from app.api.deps import Db, Me, RequireLeader, RequireManager, visible_ids
 from app.api.route import CommitRouter
 from app.core.clock import now_utc, parse_period, period_of, today_local
-from app.models import Fanpage, RevenueDaily, TrafficDaily, TrafficRecord, User, Website
+from app.models import (
+    Fanpage,
+    RevenueDaily,
+    TrafficDaily,
+    TrafficPageDaily,
+    TrafficRecord,
+    User,
+    Website,
+)
 from app.schemas import (
     Ok,
     RevenueRowIn,
@@ -21,9 +29,10 @@ from app.schemas import (
     TrafficIngestIn,
     TrafficPointOut,
     TrafficRecordIn,
+    TrafficRecordPatchIn,
     TrafficRecordOut,
 )
-from app.services import audit, config_store, ga4, traffic as traffic_svc
+from app.services import audit, traffic as traffic_svc
 
 router = CommitRouter(prefix="/traffic", tags=["traffic"])
 
@@ -35,24 +44,37 @@ async def series(db: Db, user: Me, days: int = Query(default=30, ge=1, le=365)) 
 
 
 @router.get("/by-website")
-async def by_website(db: Db, user: Me, days: int = 30) -> list[dict]:
-    """Bang pivot domain x ngay (F-10-07)."""
-    start = today_local() - timedelta(days=days - 1)
-    rows = (
-        await db.execute(
-            select(
-                Website.id,
-                Website.domain,
-                TrafficDaily.date,
-                TrafficDaily.ga4_sessions,
-                TrafficDaily.page_views,
-                TrafficDaily.fb_clicks,
-            )
-            .join(TrafficDaily, TrafficDaily.website_id == Website.id)
-            .where(TrafficDaily.date >= start)
-            .order_by(Website.domain, TrafficDaily.date)
+async def by_website(
+    db: Db,
+    user: RequireLeader,
+    days: int = Query(default=30, ge=1, le=366),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    advertiser: str | None = None,
+    country_id: int | None = None,
+) -> list[dict]:
+    """Bang pivot domain x ngay (F-10-07) + loc so ngay / Tu-Den / nha QC / quoc gia (F-10-08)."""
+    start = date_from or today_local() - timedelta(days=days - 1)
+    q = (
+        select(
+            Website.id,
+            Website.domain,
+            TrafficDaily.date,
+            TrafficDaily.ga4_sessions,
+            TrafficDaily.page_views,
+            TrafficDaily.fb_clicks,
         )
-    ).all()
+        .join(TrafficDaily, TrafficDaily.website_id == Website.id)
+        .where(TrafficDaily.date >= start)
+        .order_by(Website.domain, TrafficDaily.date)
+    )
+    if date_to:
+        q = q.where(TrafficDaily.date <= date_to)
+    if advertiser:
+        q = q.where(Website.advertiser == advertiser)
+    if country_id:
+        q = q.where(Website.country_id == country_id)
+    rows = (await db.execute(q)).all()
     pivot: dict[int, dict] = {}
     for wid, domain, d, ses, pv, fb in rows:
         entry = pivot.setdefault(
@@ -79,17 +101,74 @@ async def of_user(db: Db, user: Me, user_id: int, months: int = 12) -> list[dict
 
 @router.post("/ingest", response_model=Ok)
 async def ingest(db: Db, user: RequireManager, payload: TrafficIngestIn) -> Ok:
-    """Cho tool ngoai day traffic vao (X-API-Key dung duoc). Idempotent."""
+    """Cho tool ngoai day traffic vao (X-API-Key dung duoc). Idempotent.
+
+    rows  = tong website theo ngay. pages = theo duong dan (F-G-01) — chi pages
+    moi quy duoc ve tac gia; chi gui rows thi traffic vao bao cao cong ty.
+    """
     rows = [r.model_dump() for r in payload.rows]
     n = await traffic_svc.upsert_traffic_daily(db, rows, source=payload.source)
+    by_site: dict[int, list[dict]] = {}
+    for p in payload.pages:
+        by_site.setdefault(p.website_id, []).append(p.model_dump())
+    n_pages = 0
+    for wid, items in by_site.items():
+        n_pages += await traffic_svc.upsert_traffic_page_daily(db, wid, items)
     # Quy lai traffic ve tung nguoi cho khoang bi anh huong.
-    dates = [r["date"] for r in rows]
+    dates = [r["date"] for r in rows] + [p.date for p in payload.pages]
     await traffic_svc.recompute_user_traffic(db, min(dates), max(dates) + timedelta(days=1))
     await audit.log(
         db, actor=user, action="traffic.ingest", entity="traffic",
-        summary=f"Nhận {n} dòng traffic từ {payload.source}",
+        summary=f"Nhận {n} dòng + {n_pages} đường dẫn traffic từ {payload.source}",
     )
-    return Ok(message=f"Đã ghi {n} dòng.")
+    return Ok(message=f"Đã ghi {n} dòng, {n_pages} đường dẫn.")
+
+
+@router.get("/unattributed")
+async def unattributed(
+    db: Db, user: RequireManager, days: int = Query(default=30, ge=1, le=365), limit: int = 50
+) -> dict:
+    """F-G-01 — traffic khong quy duoc ve ai (khong vao luong). Top duong dan + ty le."""
+    start = today_local() - timedelta(days=days - 1)
+    base = TrafficPageDaily.date >= start
+    totals: dict[str, int] = {
+        m: int(s or 0)
+        for m, s in (
+            await db.execute(
+                select(TrafficPageDaily.match, func.sum(TrafficPageDaily.ga4_sessions))
+                .where(base)
+                .group_by(TrafficPageDaily.match)
+            )
+        ).all()
+    }
+    top = (
+        await db.execute(
+            select(
+                Website.domain,
+                TrafficPageDaily.host,
+                TrafficPageDaily.page_path,
+                func.sum(TrafficPageDaily.ga4_sessions).label("ses"),
+            )
+            .join(Website, Website.id == TrafficPageDaily.website_id)
+            .where(base, TrafficPageDaily.match == "none")
+            .group_by(Website.domain, TrafficPageDaily.host, TrafficPageDaily.page_path)
+            .order_by(func.sum(TrafficPageDaily.ga4_sessions).desc())
+            .limit(max(1, min(limit, 200)))
+        )
+    ).all()
+    total = sum(totals.values())
+    none = totals.get("none", 0)
+    return {
+        "days": days,
+        "total_sessions": total,
+        "attributed_sessions": total - none,
+        "unattributed_sessions": none,
+        "by_match": totals,
+        "top": [
+            {"domain": d, "host": h, "page_path": p, "ga4_sessions": int(s or 0)}
+            for d, h, p, s in top
+        ],
+    }
 
 
 @router.post("/sync-ga4")
@@ -98,45 +177,30 @@ async def sync_ga4(db: Db, user: RequireManager, days: int | None = None) -> dic
 
     Luon ghi lai N ngay gan nhat vi GA4 tre du lieu ~48h. Chay lai khong nhan doi so.
     """
-    creds = await config_store.get(db, "ga4_service_account_json")
-    sites = list(
-        (
-            await db.execute(
-                select(Website).where(
-                    Website.ga4_property_id.is_not(None), Website.is_deleted.is_(False)
-                )
-            )
-        ).scalars()
-    )
-    if not sites:
+    from app.services import jobs
+
+    has_site = (
+        await db.execute(
+            select(Website.id)
+            .where(Website.ga4_property_id.is_not(None), Website.is_deleted.is_(False))
+            .limit(1)
+        )
+    ).first()
+    if not has_site:
         return {"ok": False, "message": "Chưa website nào gắn GA4 Property ID."}
 
-    start, end = ga4.resync_window(days)
-    synced = 0
-    failed: list[dict] = []
-    for site in sites:
-        res = await ga4.run_report(
-            site.ga4_property_id, start=start, end=end, raw_json=creds
-        )
-        if not res.ok:
-            failed.append({"domain": site.domain, "message": res.message})
-            continue
-        rows = [{**r, "website_id": site.id} for r in (res.rows or [])]
-        synced += await traffic_svc.upsert_traffic_daily(db, rows, source="ga4")
-
-    await traffic_svc.recompute_user_traffic(db, start, end + timedelta(days=1))
+    # Cung mot ham voi cron (F-X2-01) — hai cho tu viet la hai cach tinh.
+    res = await jobs.sync_ga4(db, days)
+    window = res["window"]
     await audit.log(
         db, actor=user, action="traffic.sync_ga4", entity="traffic",
-        summary=f"Sync GA4 {start}..{end}: {synced} dòng, {len(failed)} site lỗi",
-        payload={"failed": failed},
+        summary=(
+            f"Sync GA4 {window['from']}..{window['to']}: {res['rows']} dòng, "
+            f"{res['page_rows']} đường dẫn, {len(res['failed'])} lỗi"
+        ),
+        payload={"failed": res["failed"]},
     )
-    return {
-        "ok": not failed or synced > 0,
-        "window": {"from": start, "to": end},
-        "rows": synced,
-        "sites": len(sites),
-        "failed": failed,
-    }
+    return {"ok": not res["failed"] or res["rows"] > 0, **res}
 
 
 @router.post("/recompute", response_model=Ok)
@@ -206,6 +270,43 @@ async def create_record(db: Db, user: RequireLeader, payload: TrafficRecordIn) -
     return TrafficRecordOut(
         **{c.name: getattr(row, c.name) for c in TrafficRecord.__table__.columns},
         recorded_by_name=user.full_name,
+    )
+
+
+@router.patch("/records/{record_id}", response_model=TrafficRecordOut)
+async def update_record(
+    db: Db, user: RequireLeader, record_id: int, payload: TrafficRecordPatchIn
+) -> TrafficRecordOut:
+    """F-G-09 — sua ban ghi traffic tay (go nham so view, nham ngay...)."""
+    row = await db.get(TrafficRecord, record_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Bản ghi không tồn tại.")
+    changes = payload.model_dump(exclude_unset=True)
+    # views / recorded_on la cot NOT NULL: gui null thi bo qua, khong xoa.
+    for key in ("views", "recorded_on"):
+        if key in changes and changes[key] is None:
+            changes.pop(key)
+    before = {k: str(getattr(row, k)) for k in changes}
+    for key, value in changes.items():
+        setattr(row, key, value)
+    if row.website_id is None and row.fanpage_id is None and row.post_id is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Phải chọn website, fanpage hoặc bài viết cho bản ghi traffic.",
+        )
+    await db.flush()
+    await audit.log(
+        db, actor=user, action="traffic_record.update", entity="traffic_record", entity_id=row.id,
+        summary=f"Sửa bản ghi traffic #{row.id}",
+        payload={"before": before, "after": {k: str(getattr(row, k)) for k in changes}},
+    )
+    name = None
+    if row.recorded_by_id:
+        rec_by = await db.get(User, row.recorded_by_id)
+        name = rec_by.full_name if rec_by else None
+    return TrafficRecordOut(
+        **{c.name: getattr(row, c.name) for c in TrafficRecord.__table__.columns},
+        recorded_by_name=name,
     )
 
 
@@ -292,6 +393,39 @@ async def upsert_revenue(db: Db, user: RequireManager, rows: list[RevenueRowIn])
         summary=f"Cập nhật {len(rows)} dòng doanh thu",
     )
     return Ok(message=f"Đã lưu {len(rows)} dòng.")
+
+
+@router.get("/revenue/by-country")
+async def revenue_by_country(
+    db: Db, user: RequireManager, days: int = 30, website_id: int | None = None
+) -> list[dict]:
+    """F-10-13 — drill-down doanh thu theo quoc gia. eCPM tinh tren tong, khong trung binh ty le."""
+    start = today_local() - timedelta(days=days - 1)
+    q = (
+        select(
+            RevenueDaily.country_code,
+            func.coalesce(func.sum(RevenueDaily.revenue_usd), 0),
+            func.coalesce(func.sum(RevenueDaily.impressions), 0),
+            func.coalesce(func.sum(RevenueDaily.clicks), 0),
+        )
+        .where(RevenueDaily.date >= start)
+        .group_by(RevenueDaily.country_code)
+    )
+    if website_id:
+        q = q.where(RevenueDaily.website_id == website_id)
+    out = []
+    for code, rev, imp, clicks in (await db.execute(q)).all():
+        rev, imp = float(rev or 0), int(imp or 0)
+        out.append(
+            {
+                "country_code": code,
+                "revenue_usd": round(rev, 4),
+                "impressions": imp,
+                "clicks": int(clicks or 0),
+                "ecpm": round(rev / imp * 1000, 4) if imp else 0.0,
+            }
+        )
+    return sorted(out, key=lambda r: -r["revenue_usd"])
 
 
 @router.get("/revenue/summary")

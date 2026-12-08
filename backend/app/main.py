@@ -10,8 +10,10 @@ from __future__ import annotations
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -183,6 +185,12 @@ async def validation_handler(request: Request, exc: RequestValidationError):
 
 
 app.include_router(api_router)
+
+# Anh upload (F-G-02). Nam duoi /api de di qua proxy san co (Vite dev, Caddy) ma
+# khong them cau hinh. Khong can dang nhap: WordPress / Facebook phai tai duoc anh.
+# Ten file la uuid do server sinh -> khong doan duoc; StaticFiles khong liet ke thu muc.
+Path(settings.media_dir).mkdir(parents=True, exist_ok=True)
+app.mount(settings.media_url, StaticFiles(directory=settings.media_dir), name="media")
 
 
 @app.get("/health", tags=["health"])

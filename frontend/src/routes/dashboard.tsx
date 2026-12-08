@@ -25,6 +25,7 @@ import { QueuePanel } from "@/components/common/queue-panel"
 import { TrafficChart } from "@/components/charts/traffic-chart"
 import { TeamBarChart } from "@/components/charts/team-bar-chart"
 import { TableSkeleton } from "@/components/common/loading"
+import { LimitRequestDialog } from "@/components/fanpages/requests-tab"
 import { useQueues } from "@/hooks/use-queues"
 import { KPI_STATUS_LABEL } from "@/lib/labels"
 import { ds } from "@/lib/data-source"
@@ -38,6 +39,7 @@ import { atLeast, useAuth } from "@/stores/auth"
  */
 function MyDashboard() {
   const me = useQuery({ queryKey: qk.dashboard("me"), queryFn: ds.myDashboard })
+  const [limitOpen, setLimitOpen] = useState(false)
   const d = me.data
 
   if (me.isLoading) return <TableSkeleton rows={6} />
@@ -59,6 +61,7 @@ function MyDashboard() {
 
   return (
     <div className="space-y-4">
+      <LimitRequestDialog open={limitOpen} onClose={() => setLimitOpen(false)} />
       {done ? (
         <Alert className="border-good/40 bg-good/5">
           <CheckCircle2 className="text-good size-4" />
@@ -145,37 +148,58 @@ function MyDashboard() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Chi tiết từng fanpage</CardTitle>
-          <CardDescription>Chỉ tiêu bài/ngày riêng của từng page.</CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+          <div className="space-y-1.5">
+            <CardTitle className="text-base">Chi tiết từng fanpage</CardTitle>
+            <CardDescription>Chỉ tiêu bài/ngày riêng của từng page · số bài đã đăng hôm nay, tuần này, tháng này.</CardDescription>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setLimitOpen(true)}>
+            Xin đổi chỉ tiêu
+          </Button>
         </CardHeader>
-        <CardContent className="px-0 pb-0">
-          <ul className="divide-y border-t">
-            {d.pages.map((p) => (
-              <li key={p.fanpage_id} className="flex items-center gap-3 px-6 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{p.fanpage_name}</p>
-                  <p className="text-muted-foreground truncate text-xs">{p.page_id}</p>
-                </div>
-                <span className="num text-sm">
-                  {n(p.posted_today)}
-                  <span className="text-muted-foreground">/{n(p.daily_post_limit)}</span>
-                </span>
-                {p.missing_today > 0 ? (
-                  <Badge variant="outline" className="border-warning/40 bg-warning/15 num">
-                    thiếu {p.missing_today}
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className="border-good/35 text-good-fg bg-good/10 dark:text-good"
-                  >
-                    đủ
-                  </Badge>
-                )}
-              </li>
-            ))}
-          </ul>
+        <CardContent className="overflow-x-auto px-0 pb-0">
+          <table className="w-full text-sm">
+            <thead className="text-muted-foreground border-t text-xs">
+              <tr>
+                <th className="px-6 py-2 text-left font-medium">Fanpage</th>
+                <th className="px-3 py-2 text-right font-medium">Chỉ tiêu/ngày</th>
+                <th className="px-3 py-2 text-right font-medium">Hôm nay</th>
+                <th className="px-3 py-2 text-right font-medium">Tuần này</th>
+                <th className="px-3 py-2 text-right font-medium">Tháng</th>
+                <th className="px-6 py-2 text-right font-medium">
+                  <span className="sr-only">Tình trạng hôm nay</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y border-t">
+              {d.pages.map((p) => (
+                <tr key={p.fanpage_id}>
+                  <td className="max-w-0 px-6 py-2.5">
+                    <p className="truncate font-medium">{p.fanpage_name}</p>
+                    <p className="text-muted-foreground truncate text-xs">{p.page_id}</p>
+                  </td>
+                  <td className="num px-3 py-2.5 text-right">{n(p.daily_post_limit)}</td>
+                  <td className="num px-3 py-2.5 text-right">{n(p.posted_today)}</td>
+                  <td className="num px-3 py-2.5 text-right">{n(p.posted_week)}</td>
+                  <td className="num px-3 py-2.5 text-right">{n(p.posted_month)}</td>
+                  <td className="px-6 py-2.5 text-right">
+                    {p.missing_today > 0 ? (
+                      <Badge variant="outline" className="border-warning/40 bg-warning/15 num">
+                        thiếu {p.missing_today}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="border-good/35 text-good-fg bg-good/10 dark:text-good"
+                      >
+                        đủ
+                      </Badge>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </CardContent>
       </Card>
     </div>
@@ -191,7 +215,9 @@ function SystemDashboard() {
   const fanpages = useQuery({ queryKey: qk.fanpages(), queryFn: () => ds.fanpages() })
   const teams = useQuery({ queryKey: qk.teams, queryFn: ds.teams })
   const board = useQuery({ queryKey: qk.leaderboard(), queryFn: () => ds.leaderboard() })
-  const logs = useQuery({ queryKey: qk.logs({ limit: 8 }), queryFn: () => ds.logs({ limit: 8 }) })
+  /* F-02-14 — "Hoat dong gan nhat" la log PHAN PHOI BAI (leader goi duoc),
+     khong phai log he thong (chi admin) — leader truoc day an 403 o khoi nay. */
+  const logs = useQuery({ queryKey: qk.postLogs(8), queryFn: () => ds.postLogs(8) })
 
   const o = overview.data
   const topPages = useMemo(
@@ -337,7 +363,7 @@ function SystemDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Hoạt động gần nhất</CardTitle>
-            <CardDescription>Ai vừa làm gì trong hệ thống.</CardDescription>
+            <CardDescription>Phân phối bài: ai vừa viết, gửi duyệt, duyệt, đăng bài nào.</CardDescription>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             <ul className="divide-y border-t text-sm">
@@ -355,7 +381,7 @@ function SystemDashboard() {
           </CardContent>
           <CardContent className="pt-3">
             <Button asChild variant="outline" size="sm" className="w-full">
-              <Link to="/log">Xem toàn bộ log</Link>
+              <Link to="/bai-viet?log=1">Xem toàn bộ log phân phối</Link>
             </Button>
           </CardContent>
         </Card>

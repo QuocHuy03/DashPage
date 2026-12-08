@@ -22,6 +22,9 @@ os.environ["ENABLE_SCHEDULER"] = "0"
 # Tat log DEBUG: aiosqlite in tung cau lenh, output test thanh 100KB.
 os.environ["DEBUG"] = "0"
 os.environ["SQL_ECHO"] = "0"
+# Anh upload trong test ghi vao thu muc tam, khong dung vao backend/media.
+os.environ["MEDIA_DIR"] = str(Path(tempfile.gettempdir()) / "dashpage_test_media")
+os.environ["PUBLIC_BASE_URL"] = ""
 
 import httpx  # noqa: E402
 from httpx import ASGITransport  # noqa: E402

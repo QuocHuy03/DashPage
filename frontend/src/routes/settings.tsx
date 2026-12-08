@@ -7,6 +7,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -47,6 +54,8 @@ const BOOL_KEYS = new Set([
 
 const LONG_KEYS = new Set(["ga4_service_account_json"])
 
+type ProviderInfo = { base_url: string; recommended_model: string; models?: string[] }
+
 /**
  * Dialog nay duoc mount lai bang key={group} nen draft tu rong khi doi tab —
  * khong can effect reset, va khong co setState trong effect.
@@ -55,6 +64,69 @@ function GroupForm({ group, rows }: { group: string; rows: SettingRow[] }) {
   const [draft, setDraft] = useState<Record<string, string>>({})
 
   const changed = Object.keys(draft).length > 0
+  const current = (key: string) =>
+    draft[key] ?? String(rows.find((r) => r.key === key)?.value ?? "")
+
+  // F-04-08/09 — chon provider thi tu dien base URL + model khuyen dung.
+  const aiConfig = useQuery({
+    queryKey: qk.aiConfig,
+    queryFn: ds.aiConfig,
+    enabled: group === "ai",
+  })
+  const providers = (aiConfig.data?.providers ?? {}) as Record<string, ProviderInfo>
+  const providerInfo = providers[current("ai_provider")]
+
+  const aiSelect = (row: SettingRow) => {
+    if (row.key === "ai_provider") {
+      const names = Object.keys(providers)
+      const value = current(row.key)
+      return (
+        <Select
+          value={value}
+          onValueChange={(p) =>
+            setDraft((d) => ({
+              ...d,
+              ai_provider: p,
+              ai_base_url: providers[p]?.base_url ?? "",
+              ai_model: providers[p]?.recommended_model ?? "",
+            }))
+          }
+        >
+          <SelectTrigger id={row.key}>
+            <SelectValue placeholder="Chọn provider" />
+          </SelectTrigger>
+          <SelectContent>
+            {(names.includes(value) || !value ? names : [value, ...names]).map((p) => (
+              <SelectItem key={p} value={p}>
+                {p}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )
+    }
+    if (row.key === "ai_model" && providerInfo) {
+      const value = current(row.key)
+      const models = providerInfo.models ?? [providerInfo.recommended_model]
+      const options = value && !models.includes(value) ? [...models, value] : models
+      return (
+        <Select value={value} onValueChange={(m) => setDraft((d) => ({ ...d, ai_model: m }))}>
+          <SelectTrigger id={row.key}>
+            <SelectValue placeholder="Chọn model" />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((m) => (
+              <SelectItem key={m} value={m}>
+                {m}
+                {m === providerInfo.recommended_model ? " (Khuyên dùng)" : ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )
+    }
+    return null
+  }
 
   const save = useAction({
     run: () => ds.saveSettings(draft),
@@ -104,7 +176,9 @@ function GroupForm({ group, rows }: { group: string; rows: SettingRow[] }) {
                   </Badge>
                 ) : null}
               </Label>
-              {LONG_KEYS.has(row.key) ? (
+              {group === "ai" && aiSelect(row) ? (
+                aiSelect(row)
+              ) : LONG_KEYS.has(row.key) ? (
                 <Textarea
                   id={row.key}
                   rows={4}
@@ -118,7 +192,13 @@ function GroupForm({ group, rows }: { group: string; rows: SettingRow[] }) {
                 <Input
                   id={row.key}
                   value={draft[row.key] ?? (row.is_secret ? "" : String(row.value ?? ""))}
-                  placeholder={row.is_secret ? (row.value ?? "chưa đặt") : undefined}
+                  placeholder={
+                    row.is_secret
+                      ? (row.value ?? "chưa đặt")
+                      : row.key === "ai_base_url"
+                        ? providerInfo?.base_url
+                        : undefined
+                  }
                   onChange={(e) => setDraft((d) => ({ ...d, [row.key]: e.target.value }))}
                   autoComplete="off"
                   spellCheck={false}

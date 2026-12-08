@@ -59,10 +59,13 @@ export const qk = {
   integrationDocs: ["api-keys", "docs"] as const,
 
   traffic: (range: number) => ["traffic", range] as const,
-  trafficByWebsite: (days: number) => ["traffic", "by-website", days] as const,
+  trafficByWebsite: (params: unknown) => ["traffic", "by-website", params] as const,
   trafficRecords: (params?: unknown) => ["traffic", "records", params ?? {}] as const,
+  trafficUnattributed: (days: number) => ["traffic", "unattributed", days] as const,
+  recentFirstComments: (fanpageId: number) => ["posts", "recent-fc", fanpageId] as const,
   revenue: (params?: unknown) => ["revenue", params ?? {}] as const,
   revenueSummary: (days: number) => ["revenue", "summary", days] as const,
+  revenueByCountry: (params: unknown) => ["revenue", "by-country", params] as const,
 
   kpi: (params?: unknown) => ["kpi", params ?? {}] as const,
   kpiRegistrations: (params?: unknown) => ["kpi", "registrations", params ?? {}] as const,
@@ -83,6 +86,7 @@ export const qk = {
   explanationQuota: ["explanations", "quota"] as const,
   payrollRuns: ["payroll", "runs"] as const,
   payroll: (period: string) => ["payroll", period] as const,
+  standardHours: (period: string) => ["payroll", "standard-hours", period] as const,
   salaryRules: ["salary-rules"] as const,
 
   tokens: (params?: unknown) => ["tokens", params ?? {}] as const,
@@ -96,6 +100,8 @@ export const qk = {
   companyTarget: ["settings", "company-target"] as const,
   aiConfig: ["settings", "ai"] as const,
   logs: (params?: unknown) => ["logs", params ?? {}] as const,
+  postLogs: (limit: number) => ["posts", "logs", limit] as const,
+  loginHistory: (params?: unknown) => ["logs", "logins", params ?? {}] as const,
   notifications: ["notifications"] as const,
   cronJobs: ["cron", "jobs"] as const,
 

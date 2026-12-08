@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.api.deps import Db, Me, RequireManager
 from app.api.route import CommitRouter
 from app.core.security import encrypt
-from app.models import CloakedDomain, UptimeLog, Website
+from app.models import CatalogItem, CloakedDomain, UptimeLog, Website
 from app.schemas import (
     CloakedDomainIn,
     CloakedDomainOut,
@@ -42,10 +42,43 @@ async def list_sites(db: Db, user: Me, team_id: int | None = None) -> list[Websi
 # --- domain boc: khai bao TRUOC /{website_id} de khong bi hieu la id ---
 
 
+async def _catalog_names(db: Db, ids: set[int | None]) -> dict[int, str]:
+    wanted = {i for i in ids if i}
+    if not wanted:
+        return {}
+    rows = await db.execute(select(CatalogItem.id, CatalogItem.name).where(CatalogItem.id.in_(wanted)))
+    return {i: name for i, name in rows.all()}
+
+
+def _cloaked_out(c: CloakedDomain, site_domain: str | None, names: dict[int, str]) -> CloakedDomainOut:
+    return CloakedDomainOut(
+        id=c.id,
+        domain=c.domain,
+        website_id=c.website_id,
+        website_domain=site_domain,
+        niche_id=c.niche_id,
+        niche_name=names.get(c.niche_id or 0),
+        country_id=c.country_id,
+        country_name=names.get(c.country_id or 0),
+        language_id=c.language_id,
+        language_name=names.get(c.language_id or 0),
+        is_active=c.is_active,
+        note=c.note,
+        created_at=c.created_at,
+    )
+
+
 @router.get("/cloaked", response_model=list[CloakedDomainOut])
 async def list_cloaked(
-    db: Db, user: Me, website_id: int | None = None, search: str | None = None
+    db: Db,
+    user: Me,
+    website_id: int | None = None,
+    search: str | None = None,
+    niche_id: int | None = None,
+    country_id: int | None = None,
+    language_id: int | None = None,
 ) -> list[CloakedDomainOut]:
+    """F-06-08/09 — search + loc theo niche / quoc gia / ngon ngu."""
     q = (
         select(CloakedDomain, Website.domain)
         .outerjoin(Website, Website.id == CloakedDomain.website_id)
@@ -55,26 +88,24 @@ async def list_cloaked(
         q = q.where(CloakedDomain.website_id == website_id)
     if search:
         q = q.where(CloakedDomain.domain.ilike(f"%{search.strip()}%"))
+    if niche_id:
+        q = q.where(CloakedDomain.niche_id == niche_id)
+    if country_id:
+        q = q.where(CloakedDomain.country_id == country_id)
+    if language_id:
+        q = q.where(CloakedDomain.language_id == language_id)
     rows = (await db.execute(q)).all()
-    return [
-        CloakedDomainOut(
-            id=c.id,
-            domain=c.domain,
-            website_id=c.website_id,
-            website_domain=site_domain,
-            is_active=c.is_active,
-            note=c.note,
-            created_at=c.created_at,
-        )
-        for c, site_domain in rows
-    ]
+    names = await _catalog_names(
+        db, {i for c, _ in rows for i in (c.niche_id, c.country_id, c.language_id)}
+    )
+    return [_cloaked_out(c, site_domain, names) for c, site_domain in rows]
 
 
 @router.post("/cloaked", response_model=CloakedDomainOut, status_code=201)
 async def create_cloaked(
     db: Db, user: RequireManager, payload: CloakedDomainIn
 ) -> CloakedDomainOut:
-    await _get_site(db, payload.website_id)
+    site = await _get_site(db, payload.website_id)
     row = CloakedDomain(**payload.model_dump())
     db.add(row)
     await db.flush()
@@ -82,14 +113,8 @@ async def create_cloaked(
         db, actor=user, action="cloaked.create", entity="cloaked_domain", entity_id=row.id,
         summary=f"Thêm domain bọc {row.domain}",
     )
-    return CloakedDomainOut(
-        id=row.id,
-        domain=row.domain,
-        website_id=row.website_id,
-        is_active=row.is_active,
-        note=row.note,
-        created_at=row.created_at,
-    )
+    names = await _catalog_names(db, {row.niche_id, row.country_id, row.language_id})
+    return _cloaked_out(row, site.domain, names)
 
 
 @router.delete("/cloaked/{cloaked_id}", response_model=Ok)

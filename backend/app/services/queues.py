@@ -17,7 +17,17 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import now_utc, parse_period, period_of
-from app.models import ClaimJob, Explanation, Fanpage, PageHolding, Post, StatusRequest, TokenSource, Website
+from app.models import (
+    ClaimJob,
+    Explanation,
+    Fanpage,
+    LimitRequest,
+    PageHolding,
+    Post,
+    StatusRequest,
+    TokenSource,
+    Website,
+)
 
 SEVERITY_ORDER = {"critical": 0, "serious": 1, "warning": 2, "good": 3}
 
@@ -115,10 +125,16 @@ async def build(db: AsyncSession, *, user_ids: list[int] | None = None) -> list[
     ).scalar_one()
 
     # --- yeu cau cho duyet (chi nguoi co quyen duyet thay) ---
+    # Trong pham vi duoc xem: leader chi dem yeu cau cua nguoi trong team.
+    def scoped(model, col):
+        q = select(func.count(model.id)).where(model.status == "pending")
+        return q.where(col.in_(user_ids)) if user_ids is not None else q
+
     status_reqs = (
-        await db.execute(
-            select(func.count(StatusRequest.id)).where(StatusRequest.status == "pending")
-        )
+        await db.execute(scoped(StatusRequest, StatusRequest.requested_by_id))
+    ).scalar_one()
+    limit_reqs = (
+        await db.execute(scoped(LimitRequest, LimitRequest.requested_by_id))
     ).scalar_one()
     explanations = (
         await db.execute(
@@ -142,6 +158,7 @@ async def build(db: AsyncSession, *, user_ids: list[int] | None = None) -> list[
         ("site_down", "Website đang DOWN", sites_down, "/websites?status=down", "serious"),
         ("post_pending", "Bài chờ duyệt", pending_posts, "/bai-viet?status=pending", "warning"),
         ("status_request", "Yêu cầu đổi trạng thái chờ duyệt", status_reqs, "/fanpages?tab=requests", "warning"),
+        ("limit_request", "Yêu cầu đổi chỉ tiêu chờ duyệt", limit_reqs, "/fanpages?tab=requests", "warning"),
         ("explanation", "Đơn giải trình chờ duyệt", explanations, "/cham-cong?tab=explanations", "warning"),
         ("page_missing_posts", "Fanpage chưa đủ bài tháng này", missing_posts, "/fanpages", "warning"),
         ("lock_stale", "Khóa biên tập đã hết hạn, cần dọn", lock_stale, "/fanpages", "good"),

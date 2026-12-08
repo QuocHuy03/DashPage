@@ -55,7 +55,7 @@ export const NAV: NavGroup[] = [
       { title: "Bài viết", url: "/bai-viet", icon: FileText, feature: "F-07" },
       { title: "AI Writer", url: "/ai-writer", icon: Sparkles, feature: "F-08" },
       { title: "Auto Video", url: "/auto-video", icon: Video, feature: "F-09" },
-      { title: "Spy Ideas", url: "/spy-ideas", icon: Lightbulb, roles: ["admin", "manager", "leader"], feature: "F-14" },
+      { title: "Spy Ideas", url: "/spy-ideas", icon: Lightbulb, feature: "F-14" },
     ],
   },
   {

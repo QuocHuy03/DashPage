@@ -61,6 +61,7 @@ import { HoldingHistoryTab } from "@/components/fanpages/holding-history-tab"
 import { BulkAssignDialog } from "@/components/fanpages/bulk-assign-dialog"
 import { PageStatsDialog } from "@/components/fanpages/page-stats-dialog"
 import { PageTrafficTab } from "@/components/fanpages/page-traffic-tab"
+import { LimitRequestDialog, RequestsTab } from "@/components/fanpages/requests-tab"
 import { SuspendedTab } from "@/components/fanpages/suspended-tab"
 import type { EngagementStatus, Fanpage, PageStatus, TokenHealth } from "@/types"
 
@@ -475,6 +476,8 @@ function FanpagesPage() {
      mo tab ra va an 403 — man mo duoc khong co nghia la goi duoc moi thu
      trong no. */
   const canSeeDeep = atLeast(me, "leader")
+  const isAdmin = atLeast(me, "admin")
+  const [limitOpen, setLimitOpen] = useState(false)
 
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Fanpage | null>(null)
@@ -695,21 +698,30 @@ function FanpagesPage() {
                     <DropdownMenuSeparator />
                   </>
                 ) : null}
+                {/* Backend chi cho chu khoa hoac admin mo khoa (F-05-09) — an nut
+                    voi nguoi khac thay vi de ho bam roi an 403. */}
                 {page.locked_by ? (
-                  <DropdownMenuItem onClick={() => unlock.mutate(page.id)}>
-                    <LockOpen className="size-4" />
-                    {lockedByOther ? `Mở khóa của ${page.locked_by}` : "Mở khóa"}
-                  </DropdownMenuItem>
+                  !lockedByOther || isAdmin ? (
+                    <DropdownMenuItem onClick={() => unlock.mutate(page.id)}>
+                      <LockOpen className="size-4" />
+                      {lockedByOther ? `Mở khóa của ${page.locked_by}` : "Mở khóa"}
+                    </DropdownMenuItem>
+                  ) : null
                 ) : (
                   <DropdownMenuItem onClick={() => lock.mutate(page.id)}>
                     <Lock className="size-4" /> Khóa để biên tập
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onClick={() => checkToken.mutate(page.id)}>
-                  <KeyRound className="size-4" /> Kiểm token
-                </DropdownMenuItem>
+                {canSeeDeep ? (
+                  <DropdownMenuItem onClick={() => checkToken.mutate(page.id)}>
+                    <KeyRound className="size-4" /> Kiểm token
+                  </DropdownMenuItem>
+                ) : null}
                 <DropdownMenuItem onClick={() => setRequesting(page)}>
                   <SendHorizontal className="size-4" /> Xin đổi trạng thái
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setLimitOpen(true)}>
+                  <SendHorizontal className="size-4" /> Cập nhật số bài
                 </DropdownMenuItem>
                 {canManage ? (
                   <>
@@ -741,7 +753,7 @@ function FanpagesPage() {
         },
       },
     ],
-    [canManage, canSeeDeep, checkToken, lock, me?.full_name, remove, syncStatus, unlock],
+    [canManage, canSeeDeep, checkToken, isAdmin, lock, me?.full_name, remove, syncStatus, unlock],
   )
 
   const rows = useMemo(() => {
@@ -792,6 +804,7 @@ function FanpagesPage() {
     country !== "all" ||
     language !== "all"
 
+  const tab = params.get("tab") ?? "list"
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params)
     if (value === "all" || value === "") next.delete(key)
@@ -843,10 +856,13 @@ function FanpagesPage() {
       {/* Bon tab, khong phai bon man rieng: deu tra loi ve CUNG mot tap page,
           chi khac goc nhin. Tach ra thanh bon muc nav thi nguoi dung phai nho
           page minh quan tam ten gi roi di tim lai o tung cho. */}
-      <Tabs defaultValue="list">
+      {/* Tab dieu khien bang ?tab= de link tu hang doi (/fanpages?tab=requests)
+          mo dung tab. */}
+      <Tabs value={tab} onValueChange={(v) => setParam("tab", v === "list" ? "" : v)}>
         <TabsList>
           <TabsTrigger value="list">Danh sách</TabsTrigger>
           <TabsTrigger value="traffic">Traffic theo page</TabsTrigger>
+          <TabsTrigger value="requests">Yêu cầu</TabsTrigger>
           {canSeeDeep ? (
             <>
               <TabsTrigger value="history">Lịch sử cầm page</TabsTrigger>
@@ -980,6 +996,10 @@ function FanpagesPage() {
           <PageTrafficTab />
         </TabsContent>
 
+        <TabsContent value="requests" className="mt-4">
+          <RequestsTab />
+        </TabsContent>
+
         {canSeeDeep ? (
           <>
             <TabsContent value="history" className="mt-4">
@@ -1014,6 +1034,7 @@ function FanpagesPage() {
           onDone={() => setBulkAssign(null)}
         />
       ) : null}
+      <LimitRequestDialog open={limitOpen} onClose={() => setLimitOpen(false)} />
 
       {requesting ? (
         <StatusRequestDialog

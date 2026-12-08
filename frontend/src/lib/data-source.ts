@@ -7,6 +7,7 @@ import type {
   QueueItem,
   Team,
   TrafficPoint,
+  TrafficUnattributed,
   User,
   Website,
 } from "@/types"
@@ -102,6 +103,8 @@ export interface Holding {
   daily_post_limit: number
   posted_today: number
   missing_today: number
+  posted_week: number
+  posted_month: number
   role_on_page: string
   assigned_at: string
 }
@@ -255,6 +258,33 @@ export interface PayrollRun {
   items: PayrollItem[]
 }
 
+/** F-G-04 — một lần đăng nhập (thành công hoặc thất bại). */
+export interface LoginEvent {
+  id: number
+  created_at: string
+  ok: boolean
+  user_id: number | null
+  user_name: string | null
+  login: string | null
+  reason: "unknown_user" | "bad_password" | "disabled" | null
+  summary: string | null
+  ip: string | null
+}
+
+export interface LoginHistory {
+  total: number
+  items: LoginEvent[]
+}
+
+/** F-G-07 — giờ công chuẩn của tháng. source "month" = đặt riêng cho tháng đó. */
+export interface StandardHours {
+  period: string
+  work_days: number
+  hours_per_day: number
+  note: string | null
+  source: "month" | "rule" | "config"
+}
+
 export interface CatalogItem {
   id: number
   kind: string
@@ -351,6 +381,7 @@ export interface SpyIdea {
   language_code: string | null
   core_emotion: string | null
   click_trigger: string | null
+  captured_by_id: number | null
   captured_by_name: string | null
   posted_at: string | null
   captured_at: string | null
@@ -363,6 +394,12 @@ export interface CloakedDomain {
   domain: string
   website_id: number
   website_domain: string | null
+  niche_id: number | null
+  niche_name: string | null
+  country_id: number | null
+  country_name: string | null
+  language_id: number | null
+  language_name: string | null
   is_active: boolean
   note: string | null
   created_at: string
@@ -529,6 +566,18 @@ export const ds = {
     write(() => api.post<Record<string, unknown>>(`/posts/${id}/publish`)),
   confirmManual: (id: number, live_link: string) =>
     write(() => api.post(`/posts/${id}/confirm-manual`, { live_link })),
+  /* F-X3-03 — log phan phoi bai (tao / gui duyet / duyet / dang / xoa). Leader tro len. */
+  postLogs: (limit = 200) =>
+    get<
+      {
+        id: number
+        actor_name: string | null
+        action: string
+        post_id: number | null
+        summary: string | null
+        created_at: string
+      }[]
+    >(`/posts/logs/audit${qs({ limit })}`),
   postRevisions: (id: number) =>
     get<Record<string, unknown>[]>(`/posts/${id}/revisions`),
 
@@ -579,16 +628,37 @@ export const ds = {
   /* --- traffic --- */
   traffic: (days: number) =>
     get<TrafficPoint[]>(`/traffic?days=${days}`),
-  trafficByWebsite: (days = 30) =>
-    get<Record<string, unknown>[]>(`/traffic/by-website?days=${days}`),
+  trafficByWebsite: (params: Record<string, unknown> = {}) =>
+    get<Record<string, unknown>[]>(`/traffic/by-website${qs(params)}`),
   trafficRecords: (params: Record<string, unknown> = {}) =>
     get<Record<string, unknown>[]>(`/traffic/records${qs(params)}`),
   createTrafficRecord: (body: Record<string, unknown>) =>
     write(() => api.post("/traffic/records", body)),
   deleteTrafficRecord: (id: number) => write(() => api.delete(`/traffic/records/${id}`)),
+  updateTrafficRecord: (id: number, body: Record<string, unknown>) =>
+    write(() => api.patch(`/traffic/records/${id}`, body)),
   syncGa4: () => write(() => api.post<Record<string, unknown>>("/traffic/sync-ga4")),
+  trafficUnattributed: (days = 30) =>
+    get<TrafficUnattributed>(`/traffic/unattributed?days=${days}`),
+
+  /* --- upload anh (F-G-02): body la file tho, khong multipart --- */
+  upload: (file: Blob, filename: string) =>
+    write(() =>
+      api.post<{ url: string; location: string; mime: string; size: number }>(
+        `/upload?filename=${encodeURIComponent(filename)}`,
+        file,
+        { headers: { "Content-Type": file.type || "application/octet-stream" }, timeout: 120_000 },
+      ),
+    ),
+  /* F-G-05 — first comment gan day, cung ngon ngu voi fanpage dich */
+  recentFirstComments: (fanpageId?: number) =>
+    get<{ text: string; link: string | null }[]>(
+      `/posts/recent-first-comments${fanpageId ? `?fanpage_id=${fanpageId}` : ""}`,
+    ),
   revenue: (params: Record<string, unknown> = {}) =>
     get<Record<string, unknown>[]>(`/traffic/revenue${qs(params)}`),
+  revenueByCountry: (params: Record<string, unknown> = {}) =>
+    get<Record<string, unknown>[]>(`/traffic/revenue/by-country${qs(params)}`),
   revenueSummary: (days = 30) =>
     get<Record<string, unknown>>(`/traffic/revenue/summary?days=${days}`),
   saveRevenue: (rows: Record<string, unknown>[]) => write(() => api.put("/traffic/revenue", rows)),
@@ -604,6 +674,8 @@ export const ds = {
     write(() => api.post<KpiRegistration>("/kpi/registrations", body)),
   reviewKpi: (id: number, body: Record<string, unknown>) =>
     write(() => api.post<KpiRegistration>(`/kpi/registrations/${id}/review`, body)),
+  updateKpiRegistration: (id: number, body: Record<string, unknown>) =>
+    write(() => api.patch<KpiRegistration>(`/kpi/registrations/${id}`, body)),
 
   /* --- bao cao --- */
   leaderboard: (params: Record<string, unknown> = {}) =>
@@ -620,6 +692,19 @@ export const ds = {
     get<Record<string, unknown>>(`/reports/quick-range${qs({ mode, gap_days: gap })}`),
   hrReport: (period?: string) =>
     get<Record<string, unknown>[]>(`/reports/hr${qs({ period })}`),
+  /* F-11-10 — tai CSV qua axios (kem Bearer token). Link <a href> tran khong
+     gui duoc header nen backend tra 401. */
+  downloadHrCsv: async (period: string) => {
+    const res = await api.get<Blob>(`/reports/hr.csv${qs({ period })}`, { responseType: "blob" })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `bao-cao-nhan-su-${period}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  },
 
   /* --- cham cong & luong --- */
   attendance: (params: Record<string, unknown> = {}) =>
@@ -629,6 +714,9 @@ export const ds = {
   attendanceLogs: (params: Record<string, unknown> = {}) =>
     get<Record<string, unknown>[]>(`/attendance/logs${qs(params)}`),
   saveAttendance: (body: Record<string, unknown>) => write(() => api.post("/attendance", body)),
+  updateAttendance: (id: number, body: Record<string, unknown>) =>
+    write(() => api.patch<AttendanceRow>(`/attendance/${id}`, body)),
+  deleteAttendance: (id: number) => write(() => api.delete(`/attendance/${id}`)),
   analyzeAttendance: (params: Record<string, unknown> = {}) =>
     write(() => api.post<Record<string, unknown>>(`/attendance/analyze${qs(params)}`)),
   explanations: (params: Record<string, unknown> = {}) =>
@@ -641,10 +729,17 @@ export const ds = {
     write(() => api.post(`/explanations/${id}/review`, { approve, note })),
   payrollRuns: () => get<PayrollRun[]>("/payroll/runs"),
   payroll: (period: string) => get<PayrollRun>(`/payroll/${period}`),
-  computePayroll: (period?: string) =>
-    write(() => api.post<PayrollRun>(`/payroll/compute${qs({ period })}`)),
+  computePayroll: (period?: string, userId?: number) =>
+    write(() => api.post<PayrollRun>(`/payroll/compute${qs({ period, user_id: userId })}`)),
   adjustPayrollItem: (id: number, body: Record<string, unknown>) =>
     write(() => api.patch<PayrollItem>(`/payroll/items/${id}`, body)),
+  deletePayrollItem: (id: number) => write(() => api.delete(`/payroll/items/${id}`)),
+  standardHours: (period: string) =>
+    get<StandardHours>(`/payroll/standard-hours${qs({ month: period })}`),
+  saveStandardHours: (period: string, body: Record<string, unknown>) =>
+    write(() => api.put<StandardHours>(`/payroll/standard-hours${qs({ month: period })}`, body)),
+  resetStandardHours: (period: string) =>
+    write(() => api.delete<StandardHours>(`/payroll/standard-hours${qs({ month: period })}`)),
   setPayrollStatus: (period: string, status: string) =>
     write(() => api.post(`/payroll/${period}/status`, { status })),
   salaryRules: () => get<Record<string, unknown>[]>("/salary-rules"),
@@ -700,6 +795,8 @@ export const ds = {
     write(() => api.post<Record<string, unknown>>("/settings/telegram/test", { kind, text })),
   logs: (params: Record<string, unknown> = {}) =>
     get<ActivityLogRow[]>(`/logs${qs(params)}`),
+  loginHistory: (params: Record<string, unknown> = {}) =>
+    get<LoginHistory>(`/logs/logins${qs(params)}`),
   notifications: () => get<Record<string, unknown>[]>("/notifications"),
   readAllNotifications: () => write(() => api.post("/notifications/read-all")),
   cronJobs: () => get<CronJob[]>("/cron/jobs"),
@@ -725,4 +822,5 @@ export const ds = {
     write(() => api.post<SpyIdea>("/spy-ideas", body)),
   tagSpyIdea: (id: number, body: Record<string, unknown>) =>
     write(() => api.patch<SpyIdea>(`/spy-ideas/${id}`, body)),
+  deleteSpyIdea: (id: number) => write(() => api.delete(`/spy-ideas/${id}`)),
 }

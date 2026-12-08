@@ -10,8 +10,9 @@ LUAT 3: GA4 sessions la con so tinh tien. FB clicks chi de chan doan (luon cao h
 from __future__ import annotations
 
 from datetime import date
+from typing import cast
 
-from sqlalchemy import func, select
+from sqlalchemy import Table, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,10 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import now_utc, parse_period, period_of
 from app.core.config import settings
 from app.models import (
-    Fanpage,
     FanpageDaily,
-    PageHolding,
     TrafficDaily,
+    TrafficPageDaily,
     User,
     UserTrafficDaily,
 )
@@ -86,6 +86,54 @@ async def upsert_traffic_daily(db: AsyncSession, rows: list[dict], source: str =
     return len(payload)
 
 
+async def upsert_traffic_page_daily(db: AsyncSession, website_id: int, rows: list[dict]) -> int:
+    """Ghi traffic theo duong dan (F-G-01). Idempotent nhu traffic_daily.
+
+    Chi ghi so lieu; cot quy (post/fanpage/user/match) do recompute_user_traffic
+    dien lai. Dong trung khoa (path bi cat 500 ky tu) duoc cong don truoc khi ghi.
+    """
+    if not rows:
+        return 0
+    merged: dict[tuple, dict] = {}
+    for r in rows:
+        key = (r["date"], (r.get("host") or "")[:255], (r.get("page_path") or "/")[:500])
+        m = merged.setdefault(
+            key,
+            {
+                "website_id": website_id,
+                "date": key[0],
+                "host": key[1],
+                "page_path": key[2],
+                "ga4_sessions": 0,
+                "ga4_users": 0,
+                "page_views": 0,
+            },
+        )
+        m["ga4_sessions"] += int(r.get("ga4_sessions", 0))
+        m["ga4_users"] += int(r.get("ga4_users", 0))
+        m["page_views"] += int(r.get("page_views", 0))
+    now = now_utc()
+    payload = [{**m, "match": "none", "synced_at": now} for m in merged.values()]
+    for chunk in _chunks(payload):
+        stmt = _upsert(TrafficPageDaily).values(chunk)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[
+                TrafficPageDaily.website_id,
+                TrafficPageDaily.date,
+                TrafficPageDaily.host,
+                TrafficPageDaily.page_path,
+            ],
+            set_={
+                "ga4_sessions": stmt.excluded.ga4_sessions,
+                "ga4_users": stmt.excluded.ga4_users,
+                "page_views": stmt.excluded.page_views,
+                "synced_at": stmt.excluded.synced_at,
+            },
+        )
+        await db.execute(stmt)
+    return len(payload)
+
+
 async def upsert_fanpage_daily(db: AsyncSession, rows: list[dict]) -> int:
     if not rows:
         return 0
@@ -119,78 +167,89 @@ async def upsert_fanpage_daily(db: AsyncSession, rows: list[dict]) -> int:
 
 
 async def recompute_user_traffic(db: AsyncSession, start: date, end: date) -> int:
-    """Quy traffic website ve tung nguoi cho khoang [start, end).
+    """Quy traffic ve tung nguoi cho khoang [start, end) — theo TAC GIA BAI (F-G-01).
 
-    Cach quy: moi website duoc chia theo so fanpage dang hoat dong tro ve no,
-    moi fanpage tinh cho nguoi dang phu trach. Website khong co fanpage nao thi
-    traffic khong thuoc ve ai (vao bao cao cong ty, khong vao luong ai).
+    Nguon: traffic_page_daily (GA4 theo duong dan), da quy qua
+    services/attribution.py. Moi nguoi nhan dung traffic cac bai cua minh.
+    Duong dan khong quy duoc thi khong thuoc ve ai (vao bao cao cong ty,
+    khong vao luong ai).
+
+    Khong doc page_holdings, nen tinh lai thang cu khong chuyen traffic cua
+    nguoi da bi go page sang nguoi dang cam (F-G-12).
+
+    FB clicks khong co theo duong dan: chia FB clicks cua website trong ngay
+    theo ty le sessions moi nguoi dong gop. So nay chi de chan doan, khong tinh tien.
 
     Goi lai nhieu lan an toan: xoa sach khoang do roi ghi lai.
     """
-    # Trong so: so fanpage con song cua tung (website, nguoi dang cam page)
-    weights = (
-        select(
-            Fanpage.website_id.label("website_id"),
-            PageHolding.user_id.label("user_id"),
-            func.count(Fanpage.id).label("pages"),
-        )
-        .join(PageHolding, PageHolding.fanpage_id == Fanpage.id)
-        .where(
-            Fanpage.website_id.is_not(None),
-            Fanpage.status != "removed",
-            Fanpage.is_deleted.is_(False),
-            PageHolding.removed_at.is_(None),
-        )
-        .group_by(Fanpage.website_id, PageHolding.user_id)
-        .subquery()
-    )
-    totals = (
-        select(
-            weights.c.website_id,
-            func.sum(weights.c.pages).label("total_pages"),
-        )
-        .group_by(weights.c.website_id)
-        .subquery()
-    )
+    from app.services.attribution import attribute_range
 
-    q = (
-        select(
-            weights.c.user_id,
-            TrafficDaily.date,
-            # * 1.0 la bat buoc: SQLite chia nguyen se lam tron pages/total_pages ve 0
-            func.sum(TrafficDaily.ga4_sessions * weights.c.pages * 1.0 / totals.c.total_pages),
-            func.sum(TrafficDaily.page_views * weights.c.pages * 1.0 / totals.c.total_pages),
-            func.sum(TrafficDaily.fb_clicks * weights.c.pages * 1.0 / totals.c.total_pages),
+    await attribute_range(db, start, end)
+
+    page_rows = (
+        await db.execute(
+            select(
+                TrafficPageDaily.user_id,
+                TrafficPageDaily.website_id,
+                TrafficPageDaily.date,
+                func.sum(TrafficPageDaily.ga4_sessions),
+                func.sum(TrafficPageDaily.page_views),
+            )
+            .where(
+                TrafficPageDaily.user_id.is_not(None),
+                TrafficPageDaily.date >= start,
+                TrafficPageDaily.date < end,
+            )
+            .group_by(TrafficPageDaily.user_id, TrafficPageDaily.website_id, TrafficPageDaily.date)
         )
-        .join(weights, weights.c.website_id == TrafficDaily.website_id)
-        .join(totals, totals.c.website_id == TrafficDaily.website_id)
-        .where(TrafficDaily.date >= start, TrafficDaily.date < end)
-        .group_by(weights.c.user_id, TrafficDaily.date)
-    )
-    rows = (await db.execute(q)).all()
+    ).all()
+
+    site_days = {
+        (wid, d): (int(ses or 0), int(fb or 0))
+        for wid, d, ses, fb in (
+            await db.execute(
+                select(
+                    TrafficDaily.website_id,
+                    TrafficDaily.date,
+                    TrafficDaily.ga4_sessions,
+                    TrafficDaily.fb_clicks,
+                ).where(TrafficDaily.date >= start, TrafficDaily.date < end)
+            )
+        ).all()
+    }
+
+    per_user: dict[tuple[int, date], list[float]] = {}
+    for uid, wid, d, ses, pv in page_rows:
+        ses, pv = int(ses or 0), int(pv or 0)
+        site_ses, site_fb = site_days.get((wid, d), (0, 0))
+        fb = site_fb * ses / site_ses if site_ses else 0
+        acc = per_user.setdefault((uid, d), [0, 0, 0.0])
+        acc[0] += ses
+        acc[1] += pv
+        acc[2] += fb
 
     await db.execute(
-        UserTrafficDaily.__table__.delete().where(
-            UserTrafficDaily.date >= start, UserTrafficDaily.date < end
-        )
+        cast(Table, UserTrafficDaily.__table__)
+        .delete()
+        .where(UserTrafficDaily.date >= start, UserTrafficDaily.date < end)
     )
-    if not rows:
+    if not per_user:
         return 0
     now = now_utc()
     payload = [
         {
             "user_id": uid,
             "date": d,
-            "ga4_sessions": int(ses or 0),
-            "page_views": int(pv or 0),
-            "fb_clicks": int(fb or 0),
+            "ga4_sessions": ses,
+            "page_views": pv,
+            "fb_clicks": round(fb),
             "posts_count": 0,
             "computed_at": now,
         }
-        for uid, d, ses, pv, fb in rows
+        for (uid, d), (ses, pv, fb) in per_user.items()
     ]
     for chunk in _chunks(payload):
-        await db.execute(UserTrafficDaily.__table__.insert(), chunk)
+        await db.execute(cast(Table, UserTrafficDaily.__table__).insert(), chunk)
     return len(payload)
 
 
@@ -303,6 +362,7 @@ async def current_period() -> str:
 __all__ = [
     "upsert_traffic_daily",
     "upsert_fanpage_daily",
+    "upsert_traffic_page_daily",
     "recompute_user_traffic",
     "get_user_monthly_traffic",
     "get_team_monthly_traffic",

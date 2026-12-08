@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query"
 import {
   CalendarDays,
   CheckCircle2,
+  Pencil,
   Plus,
   RefreshCw,
   Send,
   Sunrise,
   Sunset,
+  Trash2,
   XCircle,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -331,10 +333,117 @@ function ManualAttendanceDialog() {
   )
 }
 
+/** F-G-08 — sua mot ban ghi cham cong. Gio vao/ra doi thi backend tu tinh lai tre / som / gio. */
+function EditAttendanceDialog({ row, onClose }: { row: AttendanceRow | null; onClose: () => void }) {
+  // Remount theo row.id (key o noi goi) nen state khoi tao tu dung dong dang sua.
+  const [checkIn, setCheckIn] = useState((row?.check_in ?? "").slice(0, 5))
+  const [checkOut, setCheckOut] = useState((row?.check_out ?? "").slice(0, 5))
+  const [status, setStatus] = useState(row?.status ?? "present")
+  const [workDays, setWorkDays] = useState(String(row?.work_days ?? 1))
+  const [note, setNote] = useState(row?.note ?? "")
+
+  const save = useAction({
+    run: () =>
+      ds.updateAttendance(row!.id, {
+        check_in: checkIn || null,
+        check_out: checkOut || null,
+        status,
+        work_days: Number(workDays),
+        note: note.trim() || null,
+      }),
+    success: "Đã sửa bản ghi chấm công.",
+    invalidate: [["attendance"]],
+    onDone: onClose,
+  })
+
+  const wd = Number(workDays)
+  return (
+    <Dialog open={row !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            Sửa chấm công — {row?.user_name} · {row ? fmtDate(row.date) : ""}
+          </DialogTitle>
+          <DialogDescription>
+            Đổi giờ vào/ra thì số phút trễ, về sớm và tổng giờ tự tính lại. Bản ghi thành "nhập
+            tay" — chạy lại phân tích từ log quẹt thẻ sẽ ghi đè nó.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-2">
+            <Label htmlFor="ein">Giờ vào</Label>
+            <Input id="ein" type="time" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="eout">Giờ ra</Label>
+            <Input
+              id="eout"
+              type="time"
+              value={checkOut}
+              onChange={(e) => setCheckOut(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="estatus">Trạng thái</Label>
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger id="estatus">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(ATT_LABEL).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>
+                    {v}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="ewd">Ngày công (0 – 1)</Label>
+            <Input
+              id="ewd"
+              type="number"
+              min={0}
+              max={1}
+              step={0.5}
+              value={workDays}
+              onChange={(e) => setWorkDays(e.target.value)}
+            />
+          </div>
+          <div className="col-span-2 grid gap-2">
+            <Label htmlFor="enote">Ghi chú</Label>
+            <Textarea
+              id="enote"
+              rows={2}
+              placeholder="Lý do sửa"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button
+            onClick={() => save.mutate()}
+            disabled={save.isPending || !(wd >= 0 && wd <= 1) || workDays === ""}
+          >
+            {save.isPending ? "Đang lưu…" : "Lưu"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export default function AttendancePage() {
   const user = useAuth((s) => s.user)
   const canManage = atLeast(user, "manager")
+  // Sua / xoa ban ghi chi admin (backend RequireAdmin).
+  const canEdit = atLeast(user, "admin")
   const [period, setPeriod] = useState(currentPeriod)
+  const [editing, setEditing] = useState<AttendanceRow | null>(null)
 
   const summary = useQuery({
     queryKey: qk.attendanceSummary(period),
@@ -360,11 +469,23 @@ export default function AttendancePage() {
     success: (r) => String(r.message ?? "Đã phân tích lại."),
     invalidate: [qk.attendance({ period }), qk.attendanceSummary(period)],
   })
+  /* F-13-05 — phan tich lai MOT ngay cua MOT nguoi tu log tho. */
+  const reanalyzeDay = useAction({
+    run: (r: AttendanceRow) => ds.analyzeAttendance({ user_id: r.user_id, day: r.date }),
+    success: (r) => String(r.message ?? "Đã phân tích lại ngày."),
+    invalidate: [qk.attendance({ period }), qk.attendanceSummary(period)],
+  })
   const review = useAction({
     run: (args: { id: number; approve: boolean; note?: string }) =>
       ds.reviewExplanation(args.id, args.approve, args.note),
     success: (_r, args) => (args.approve ? "Đã duyệt đơn và cập nhật công." : "Đã từ chối, hoàn lại lượt."),
     invalidate: [qk.explanations(), qk.explanationQuota, qk.attendance({ period }), qk.queues],
+  })
+
+  const removeAttendance = useAction({
+    run: (row: AttendanceRow) => ds.deleteAttendance(row.id),
+    success: (_r, row) => `Đã xóa chấm công ${fmtDate(row.date)} của ${row.user_name ?? ""}.`,
+    invalidate: [["attendance"]],
   })
 
   const months = useMemo(() => recentMonths(12), [])
@@ -482,6 +603,53 @@ export default function AttendancePage() {
         </span>
       ),
     },
+    ...(canEdit
+      ? ([
+          {
+            id: "actions",
+            header: "",
+            meta: { label: "Thao tác", align: "right" },
+            enableSorting: false,
+            enableHiding: false,
+            cell: ({ row }) => (
+              <div className="flex justify-end gap-1">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title={`Phân tích lại ngày ${fmtDate(row.original.date)}`}
+                  disabled={reanalyzeDay.isPending}
+                  onClick={() => reanalyzeDay.mutate(row.original)}
+                >
+                  <RefreshCw className="size-3.5" />
+                  <span className="sr-only">Phân tích lại ngày</span>
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setEditing(row.original)}>
+                  <Pencil className="size-3.5" />
+                  <span className="sr-only">Sửa</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-critical hover:text-critical"
+                  disabled={removeAttendance.isPending}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Xóa chấm công ${fmtDate(row.original.date)} của ${row.original.user_name ?? "người này"}? Log quẹt thẻ vẫn giữ, phân tích lại sẽ sinh lại ngày này.`,
+                      )
+                    ) {
+                      removeAttendance.mutate(row.original)
+                    }
+                  }}
+                >
+                  <Trash2 className="size-3.5" />
+                  <span className="sr-only">Xóa</span>
+                </Button>
+              </div>
+            ),
+          },
+        ] satisfies DtColumn<AttendanceRow>[])
+      : []),
   ]
 
   const explColumns: DtColumn<Explanation>[] = [
@@ -637,7 +805,8 @@ export default function AttendancePage() {
             searchPlaceholder="Tìm nhân sự…"
             pageSize={25}
             actions={
-              canManage ? (
+              // Cham cong tay + phan tich lai la RequireAdmin (F-13-05).
+              canEdit ? (
                 <>
                   <ManualAttendanceDialog />
                   <Button
@@ -715,6 +884,12 @@ export default function AttendancePage() {
           </TabsContent>
         ) : null}
       </Tabs>
+
+      <EditAttendanceDialog
+        key={editing?.id ?? 0}
+        row={editing}
+        onClose={() => setEditing(null)}
+      />
     </>
   )
 }

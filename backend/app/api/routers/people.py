@@ -311,10 +311,13 @@ async def revoke_key(db: Db, user: RequireAdmin, key_id: int) -> Ok:
 @keys.get("/docs")
 async def integration_docs(db: Db, user: RequireManager) -> dict:
     """F-03-15 — tai lieu ket noi cho he thong ngoai, tab cURL + tab Python."""
-    base = "https://your-domain.com/api"
+    from app.core.config import settings
+
+    # Dia chi that neu da cau hinh PUBLIC_BASE_URL, khong thi de cho trong de nguoi doc tu thay.
+    base = (settings.public_base_url.rstrip("/") or "https://your-domain.com") + "/api"
     return {
         "base_url": base,
-        "auth": "Gửi header X-API-Key: <key>. Key cấp ở màn Nhân sự → API Key.",
+        "auth": "Gửi header X-API-Key: <key>. Key do admin cấp ở màn Nhân sự → tab API Key.",
         "examples": [
             {
                 "name": "Lấy danh sách fanpage",

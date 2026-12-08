@@ -233,3 +233,155 @@ async def test_he_so_uu_tien_dung_thu_tu(client):
         await db.commit()
         coef = await kpi_svc.resolve_coefficient(db, user, None, company_rate=30)
     assert coef == 45
+
+
+async def _reset_manual(run: dict, user_id: int, client, admin: str) -> None:
+    item = next(i for i in run["items"] if i["user_id"] == user_id)
+    await client.patch(
+        f"/api/payroll/items/{item['id']}",
+        headers=auth(admin),
+        json={"advance": 0, "support": 0},
+    )
+
+
+async def test_tinh_lai_mot_nguoi_khong_dung_dong_nguoi_khac(client, with_attendance):
+    """F-G-06 — tinh lai 1 nguoi: dong nguoi khac giu nguyen, tong run khop tong dong."""
+    admin = await login(client, "admin@test.vn")
+    period = period_of()
+    uid = with_attendance["user_id"]
+    full = (await client.post("/api/payroll/compute", headers=auth(admin))).json()
+    others = {i["id"]: i["total"] for i in full["items"] if i["user_id"] != uid}
+    assert others, "can it nhat mot nguoi khac de kiem"
+    mine_before = next(i for i in full["items"] if i["user_id"] == uid)
+
+    # Bot mot ngay cong cua writer roi chi tinh lai writer.
+    start, _ = __import__("app.core.clock", fromlist=["parse_period"]).parse_period(period)
+    async with SessionLocal() as db:
+        row = (
+            await db.execute(
+                select(Attendance)
+                .where(Attendance.user_id == uid, Attendance.date >= start)
+                .order_by(Attendance.date.desc())
+                .limit(1)
+            )
+        ).scalar_one()
+        await db.delete(row)
+        await db.commit()
+
+    res = await client.post(f"/api/payroll/compute?user_id={uid}", headers=auth(admin))
+    assert res.status_code == 200, res.text
+    run = res.json()
+    mine = next(i for i in run["items"] if i["user_id"] == uid)
+    assert mine["work_days"] == mine_before["work_days"] - 1
+    assert mine["base_salary"] < mine_before["base_salary"]
+    # Dong nguoi khac: cung id (khong bi xoa tao lai), cung so tien.
+    assert {i["id"]: i["total"] for i in run["items"] if i["user_id"] != uid} == others
+    assert run["headcount"] == full["headcount"]
+    assert run["total_amount"] == pytest.approx(sum(i["total"] for i in run["items"]))
+
+    missing = await client.post("/api/payroll/compute?user_id=999999", headers=auth(admin))
+    assert missing.status_code == 404
+
+
+async def test_tinh_lai_giu_tam_ung_ho_tro(client, with_attendance):
+    """Tam ung / ho tro nhap tay khong bi mat khi bam Tinh lai."""
+    admin = await login(client, "admin@test.vn")
+    uid = with_attendance["user_id"]
+    run = (await client.post("/api/payroll/compute", headers=auth(admin))).json()
+    item = next(i for i in run["items"] if i["user_id"] == uid)
+    await client.patch(
+        f"/api/payroll/items/{item['id']}",
+        headers=auth(admin),
+        json={"advance": 1_000_000, "support": 300_000},
+    )
+    try:
+        for url in ("/api/payroll/compute", f"/api/payroll/compute?user_id={uid}"):
+            again = (await client.post(url, headers=auth(admin))).json()
+            mine = next(i for i in again["items"] if i["user_id"] == uid)
+            assert mine["advance"] == 1_000_000
+            assert mine["support"] == 300_000
+            assert mine["total"] == pytest.approx(
+                mine["base_salary"] + mine["position_allowance"] + mine["bonus"]
+                + mine["traffic_amount"] + mine["posts_amount"] - mine["penalty"]
+                - 1_000_000 + 300_000
+            )
+    finally:
+        await _reset_manual(again, uid, client, admin)
+
+
+async def test_xoa_dong_luong_chi_khi_nhap(client, with_attendance):
+    """F-G-06 — xoa dong luong khi run con draft; da chot -> 409."""
+    admin = await login(client, "admin@test.vn")
+    period = period_of()
+    uid = with_attendance["user_id"]
+    run = (await client.post("/api/payroll/compute", headers=auth(admin))).json()
+    item = next(i for i in run["items"] if i["user_id"] == uid)
+
+    await client.post(f"/api/payroll/{period}/status", headers=auth(admin), json={"status": "approved"})
+    try:
+        blocked = await client.delete(f"/api/payroll/items/{item['id']}", headers=auth(admin))
+        assert blocked.status_code == 409
+    finally:
+        await client.post(f"/api/payroll/{period}/status", headers=auth(admin), json={"status": "draft"})
+
+    res = await client.delete(f"/api/payroll/items/{item['id']}", headers=auth(admin))
+    assert res.status_code == 200, res.text
+    after = (await client.get(f"/api/payroll/{period}", headers=auth(admin))).json()
+    assert all(i["user_id"] != uid for i in after["items"])
+    assert after["headcount"] == run["headcount"] - 1
+    assert after["total_amount"] == pytest.approx(run["total_amount"] - item["total"])
+
+    # Tinh lai 1 nguoi thi dong do quay lai.
+    back = (await client.post(f"/api/payroll/compute?user_id={uid}", headers=auth(admin))).json()
+    assert any(i["user_id"] == uid for i in back["items"])
+    assert back["headcount"] == run["headcount"]
+
+
+async def test_gio_cong_chuan_rieng_tung_thang(client, with_attendance):
+    """F-G-07 — thang co gio cong chuan rieng thi luong co ban tinh theo no."""
+    admin = await login(client, "admin@test.vn")
+    period = period_of()
+    uid = with_attendance["user_id"]
+    days = with_attendance["days"]
+
+    default = (await client.get(f"/api/payroll/standard-hours?month={period}", headers=auth(admin))).json()
+    assert default["source"] == "rule"
+    assert default["work_days"] == days
+
+    put = await client.put(
+        f"/api/payroll/standard-hours?month={period}",
+        headers=auth(admin),
+        json={"work_days": 31, "hours_per_day": 8, "note": "thử"},
+    )
+    assert put.status_code == 200, put.text
+    assert put.json()["source"] == "month"
+    try:
+        run = (await client.post("/api/payroll/compute", headers=auth(admin))).json()
+        mine = next(i for i in run["items"] if i["user_id"] == uid)
+        assert mine["base_salary"] == round(10_000_000 * days / 31, 2)
+        assert mine["breakdown"]["standard_work_days"] == 31
+        assert mine["breakdown"]["standard_source"] == "month"
+
+        # Thang da tra -> khoa doi gio cong chuan.
+        await client.post(f"/api/payroll/{period}/status", headers=auth(admin), json={"status": "paid"})
+        try:
+            locked = await client.put(
+                f"/api/payroll/standard-hours?month={period}",
+                headers=auth(admin),
+                json={"work_days": 20},
+            )
+            assert locked.status_code == 409
+        finally:
+            await client.post(f"/api/payroll/{period}/status", headers=auth(admin), json={"status": "draft"})
+    finally:
+        reset = await client.delete(f"/api/payroll/standard-hours?month={period}", headers=auth(admin))
+        assert reset.json()["source"] == "rule"
+
+    run = (await client.post("/api/payroll/compute", headers=auth(admin))).json()
+    mine = next(i for i in run["items"] if i["user_id"] == uid)
+    assert mine["base_salary"] == 10_000_000
+
+    bad = await client.put(
+        f"/api/payroll/standard-hours?month={period}", headers=auth(admin), json={"work_days": 0}
+    )
+    assert bad.status_code == 422

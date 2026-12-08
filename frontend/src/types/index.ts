@@ -111,6 +111,10 @@ export interface Website {
   /** ten mien hien thi cho Ads, de trong duoc */
   ads_domain: string | null
   ga4_property_id: string | null
+  /** nha quang cao / mang ads (F-04-16) */
+  advertiser: string | null
+  country_id: number | null
+  country_name: string | null
   status: "live" | "building" | "down"
   pages_count: number
   posts_count: number
@@ -162,6 +166,17 @@ export interface TrafficPoint {
   page_views: number
 }
 
+/** F-G-01 — traffic GA4 theo duong dan khong quy duoc ve tac gia nao (khong vao luong). */
+export interface TrafficUnattributed {
+  days: number
+  total_sessions: number
+  attributed_sessions: number
+  unattributed_sessions: number
+  /** post = khop bai · slug_parse = doc tu duoi slug · none = khong quy duoc */
+  by_match: Record<string, number>
+  top: { domain: string; host: string; page_path: string; ga4_sessions: number }[]
+}
+
 export interface KpiRow {
   employee_id: number
   employee_name: string
@@ -188,6 +203,7 @@ export type QueueKind =
   | "lock_stale"
   | "site_down"
   | "status_request"
+  | "limit_request"
   | "explanation"
 
 export interface QueueItem {

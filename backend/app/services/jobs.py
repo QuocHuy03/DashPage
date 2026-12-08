@@ -26,6 +26,7 @@ from app.services import (
     ga4,
     notify,
     publishing,
+    spy,
     tokens,
     traffic as traffic_svc,
     uptime,
@@ -64,6 +65,7 @@ async def sync_ga4(db: AsyncSession, days: int | None = None) -> dict:
     )
     start, end = ga4.resync_window(days)
     rows_written = 0
+    page_rows = 0
     failed = []
     for site in sites:
         res = await ga4.run_report(site.ga4_property_id, start=start, end=end, raw_json=creds)
@@ -73,8 +75,22 @@ async def sync_ga4(db: AsyncSession, days: int | None = None) -> dict:
         rows_written += await traffic_svc.upsert_traffic_daily(
             db, [{**r, "website_id": site.id} for r in (res.rows or [])]
         )
+        # F-G-01: theo duong dan de quy ve tac gia. Tong website o tren van la so goc.
+        pages = await ga4.run_page_report(
+            site.ga4_property_id, start=start, end=end, raw_json=creds
+        )
+        if not pages.ok:
+            failed.append({"domain": site.domain, "message": f"Theo bài: {pages.message}"})
+            continue
+        page_rows += await traffic_svc.upsert_traffic_page_daily(db, site.id, pages.rows or [])
     await traffic_svc.recompute_user_traffic(db, start, end + timedelta(days=1))
-    return {"sites": len(sites), "rows": rows_written, "failed": failed}
+    return {
+        "sites": len(sites),
+        "rows": rows_written,
+        "page_rows": page_rows,
+        "failed": failed,
+        "window": {"from": start, "to": end},
+    }
 
 
 # ------------------------------------------------------------------ X2-02
@@ -250,6 +266,75 @@ async def snapshot_pages(db: AsyncSession, limit: int = 100) -> dict:
     return {"pages": len(pages), "checked": checked, "rows": written}
 
 
+async def _read_token(db: AsyncSession) -> str | None:
+    """Token doc page cong khai: app token neu co App ID/Secret, khong thi
+    muon tam mot page token con song cua minh."""
+    from app.core.config import settings
+    from app.core.security import decrypt
+    from app.models import TokenSource
+
+    app_id = await config_store.get(db, "fb_app_id") or settings.fb_app_id
+    secret = await config_store.get(db, "fb_app_secret") or settings.fb_app_secret
+    if app_id and secret:
+        return f"{app_id}|{secret}"
+    row = (
+        await db.execute(
+            select(TokenSource.token_encrypted)
+            .where(TokenSource.is_active.is_(True), TokenSource.is_dead.is_(False))
+            .order_by(TokenSource.id.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    return decrypt(row) if row else None
+
+
+async def snapshot_spy_pages(db: AsyncSession, limit: int = 200) -> dict:
+    """F-5B-13 — chup fan_count / followers / talking_about cua cac page DOI THU
+    (nguon cua spy ideas) moi ngay vao spy_page_snapshots. Graph khong tra lich su
+    follower, nen muon co time-series thi phai tu chup. Idempotent: mot page mot
+    dong moi ngay, chay lai thi ghi de."""
+    from app.models import SpyIdea, SpyPageSnapshot
+
+    refs: dict[str, str] = {}
+    for url, name in (
+        await db.execute(
+            select(SpyIdea.source_url, SpyIdea.source_page_name).where(
+                SpyIdea.source_url.is_not(None)
+            )
+        )
+    ).all():
+        ref = spy.page_ref_from_url(url)
+        if ref and ref not in refs:
+            refs[ref] = name
+    if not refs:
+        return {"pages": 0, "checked": 0, "rows": 0}
+
+    token = await _read_token(db)
+    if not token:
+        return {"pages": len(refs), "checked": 0, "rows": 0, "skipped": "no_token"}
+
+    today = today_local()
+    checked = written = 0
+    for ref, name in list(refs.items())[:limit]:
+        res = await facebook.page_info(ref, token)
+        checked += 1
+        if not res.ok:
+            continue
+        data = res.data or {}
+        row = await db.get(SpyPageSnapshot, (ref, today))
+        if row is None:
+            row = SpyPageSnapshot(page_ref=ref, date=today)
+            db.add(row)
+        row.page_name = data.get("name") or name
+        row.fan_count = int(data.get("fan_count") or 0)
+        row.followers_count = int(data.get("followers_count") or 0)
+        row.talking_about = int(data.get("talking_about_count") or 0)
+        row.captured_at = now_utc()
+        written += 1
+    await db.flush()
+    return {"pages": len(refs), "checked": checked, "rows": written}
+
+
 # ------------------------------------------------------------------ X2-09
 
 
@@ -370,6 +455,7 @@ REGISTRY = {
     "recompute_kpi": recompute_kpi,
     "analyze_attendance": analyze_attendance,
     "snapshot_pages": snapshot_pages,
+    "snapshot_spy_pages": snapshot_spy_pages,
     "rotate_tokens": rotate_tokens,
     "permission_heartbeat": permission_heartbeat,
     "morning_report": morning_report,
@@ -390,6 +476,7 @@ SCHEDULE = [
     ("process_claims", {"hour": "*/4", "minute": 5}),
     ("analyze_attendance", {"hour": 1, "minute": 0}),
     ("snapshot_pages", {"hour": 2, "minute": 0}),
+    ("snapshot_spy_pages", {"hour": 2, "minute": 30}),
     ("missing_posts_report", {"hour": 17, "minute": 30}),
     ("traffic_report", {"hour": 9, "minute": 0}),
     ("rotate_tokens", {"day": 1, "hour": 9, "minute": 30}),

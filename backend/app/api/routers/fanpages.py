@@ -6,11 +6,19 @@ Moi luat nghiep vu nam trong service de con test duoc khong can HTTP.
 
 from __future__ import annotations
 
-from fastapi import HTTPException, Query, Request, status
+from fastapi import BackgroundTasks, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 
-from app.api.deps import Db, Me, RequireLeader, RequireManager, client_ip, visible_ids
+from app.api.deps import (
+    Db,
+    Me,
+    RequireLeader,
+    RequireManager,
+    client_ip,
+    ensure_visible,
+    visible_ids,
+)
 from app.api.route import CommitRouter
 from app.core.clock import now_utc, period_of
 from app.models import (
@@ -42,7 +50,7 @@ from app.schemas import (
     StatusRequestOut,
     TokenSourceOut,
 )
-from app.services import audit, config_store, gates, holdings, stats, tokens, workflow
+from app.services import audit, config_store, gates, holdings, notify, stats, tokens, workflow
 from app.services.rbac import at_least, effective_role
 
 router = CommitRouter(prefix="/fanpages", tags=["fanpages"])
@@ -507,6 +515,7 @@ async def remove_holder(
 
 @router.get("/holdings/of/{user_id}", response_model=list[HoldingOut])
 async def user_holdings(db: Db, user: RequireLeader, user_id: int) -> list[HoldingOut]:
+    await ensure_visible(db, user, user_id)
     return [HoldingOut(**h) for h in await holdings.list_holdings(db, user_id)]
 
 
@@ -560,8 +569,10 @@ async def list_status_requests(
     )
     if status_filter:
         q = q.where(StatusRequest.status == status_filter)
-    if not at_least(user, "leader"):
-        q = q.where(StatusRequest.requested_by_id == user.id)
+    # Nhan vien: chi yeu cau cua minh. Leader: nguoi trong team. A/M: tat ca.
+    ids = await visible_ids(db, user)
+    if ids is not None:
+        q = q.where(StatusRequest.requested_by_id.in_(ids))
     rows = (await db.execute(q)).all()
     return [
         StatusRequestOut(
@@ -576,7 +587,9 @@ async def list_status_requests(
 
 
 @router.post("/requests/status", response_model=StatusRequestOut, status_code=201)
-async def create_status_request(db: Db, user: Me, payload: StatusRequestIn) -> StatusRequestOut:
+async def create_status_request(
+    db: Db, user: Me, payload: StatusRequestIn, tasks: BackgroundTasks
+) -> StatusRequestOut:
     """F-05-18 + CONG CHAN F-05-14/15."""
     page = await _get_page(db, payload.fanpage_id)
     target = await config_store.company_daily_post_target(db)
@@ -603,6 +616,13 @@ async def create_status_request(db: Db, user: Me, payload: StatusRequestIn) -> S
         summary=f"Xin đổi {page.name}: {page.status} → {payload.requested_status}",
     )
     await db.flush()
+    tasks.add_task(
+        notify.announce_request,
+        "Yêu cầu đổi trạng thái fanpage",
+        user.full_name,
+        f"{page.name}: {page.status} → {payload.requested_status}"
+        + (f" — {payload.reason}" if payload.reason else ""),
+    )
     return StatusRequestOut(
         **{c.name: getattr(row, c.name) for c in StatusRequest.__table__.columns},
         fanpage_name=page.name,
@@ -627,6 +647,9 @@ async def review_status_request(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Yêu cầu không tồn tại.")
     if row.status != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Yêu cầu đã được xử lý.")
+    await ensure_visible(db, user, row.requested_by_id)
+    if row.requested_by_id == user.id and not at_least(user, "manager"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Không tự duyệt yêu cầu của mình.")
 
     page = await _get_page(db, row.fanpage_id)
     row.reviewed_by_id = user.id
@@ -666,6 +689,15 @@ async def review_status_request(
         summary=f"{'Duyệt' if payload.approve else 'Từ chối'} đổi trạng thái {page.name}",
         payload={"note": payload.note},
     )
+    await notify.notify_review(
+        db,
+        user_id=row.requested_by_id,
+        actor=user,
+        what=f"Yêu cầu đổi trạng thái {page.name}",
+        approved=payload.approve,
+        note=payload.note,
+        href="/fanpages?tab=requests",
+    )
     await db.flush()
     return StatusRequestOut(
         **{c.name: getattr(row, c.name) for c in StatusRequest.__table__.columns},
@@ -683,8 +715,9 @@ async def list_limit_requests(
     q = select(LimitRequest).order_by(LimitRequest.id.desc())
     if status_filter:
         q = q.where(LimitRequest.status == status_filter)
-    if not at_least(user, "leader"):
-        q = q.where(LimitRequest.requested_by_id == user.id)
+    ids = await visible_ids(db, user)
+    if ids is not None:
+        q = q.where(LimitRequest.requested_by_id.in_(ids))
     rows = list((await db.execute(q)).scalars())
     names = {
         uid: name
@@ -727,7 +760,9 @@ async def list_limit_requests(
 
 
 @router.post("/requests/limit", response_model=LimitRequestOut, status_code=201)
-async def create_limit_request(db: Db, user: Me, payload: LimitRequestIn) -> LimitRequestOut:
+async def create_limit_request(
+    db: Db, user: Me, payload: LimitRequestIn, tasks: BackgroundTasks
+) -> LimitRequestOut:
     """F-05-21..25 — bon validation theo dung thu tu, o services/gates.py."""
     current = {h["fanpage_id"]: h["daily_post_limit"] for h in await holdings.list_holdings(db, user.id)}
     items = [
@@ -763,6 +798,12 @@ async def create_limit_request(db: Db, user: Me, payload: LimitRequestIn) -> Lim
         summary=f"Xin đổi chỉ tiêu {len(items)} page → tổng {row.total_new_limit}/ngày",
     )
     await db.flush()
+    tasks.add_task(
+        notify.announce_request,
+        "Yêu cầu đổi chỉ tiêu bài/ngày",
+        user.full_name,
+        f"{len(items)} page → tổng {row.total_new_limit} bài/ngày",
+    )
     return LimitRequestOut(
         id=row.id,
         requested_by_id=row.requested_by_id,
@@ -793,6 +834,9 @@ async def review_limit_request(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Yêu cầu không tồn tại.")
     if row.status != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Yêu cầu đã được xử lý.")
+    await ensure_visible(db, user, row.requested_by_id)
+    if row.requested_by_id == user.id and not at_least(user, "manager"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Không tự duyệt yêu cầu của mình.")
 
     row.reviewed_by_id = user.id
     row.reviewed_at = now_utc()
@@ -803,6 +847,10 @@ async def review_limit_request(
             )
         row.status = "rejected"
         row.rejection_note = payload.note
+        await notify.notify_review(
+            db, user_id=row.requested_by_id, actor=user, what="Yêu cầu đổi chỉ tiêu",
+            approved=False, note=payload.note, href="/fanpages?tab=requests",
+        )
         return Ok(message="Đã từ chối yêu cầu.")
 
     row.status = "approved"
@@ -813,5 +861,9 @@ async def review_limit_request(
         db, actor=user, action="limit_request.approve", entity="user",
         entity_id=row.requested_by_id,
         summary=f"Duyệt chỉ tiêu mới cho {len(row.items)} page",
+    )
+    await notify.notify_review(
+        db, user_id=row.requested_by_id, actor=user, what="Yêu cầu đổi chỉ tiêu",
+        approved=True, href="/fanpages?tab=requests",
     )
     return Ok(message=f"Đã cập nhật chỉ tiêu cho {len(row.items)} page.")

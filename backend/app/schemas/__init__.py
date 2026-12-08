@@ -168,6 +168,8 @@ class HoldingOut(BaseModel):
     daily_post_limit: int
     posted_today: int
     missing_today: int
+    posted_week: int = 0
+    posted_month: int = 0
     role_on_page: str
     assigned_at: datetime
 
@@ -377,6 +379,7 @@ class ConfirmManualIn(BaseModel):
 class PostRevisionOut(ApiModel):
     id: int
     actor_id: int | None
+    actor_name: str | None = None
     from_status: str | None
     to_status: str
     note: str | None
@@ -392,6 +395,9 @@ class WebsiteOut(ApiModel):
     wrap_domain: str | None
     ads_domain: str | None = None
     ga4_property_id: str | None
+    advertiser: str | None = None
+    country_id: int | None = None
+    country_name: str | None = None
     status: WebsiteStatus
     pages_count: int
     posts_count: int
@@ -406,6 +412,7 @@ class WebsiteCreate(BaseModel):
     wrap_domain: str | None = None
     ads_domain: str | None = None
     ga4_property_id: str | None = None
+    advertiser: str | None = Field(default=None, max_length=120)
     status: WebsiteStatus = "building"
     platform: str | None = None
     team_id: int | None = None
@@ -424,6 +431,7 @@ class WebsiteUpdate(BaseModel):
     wrap_domain: str | None = None
     ads_domain: str | None = None
     ga4_property_id: str | None = None
+    advertiser: str | None = Field(default=None, max_length=120)
     status: WebsiteStatus | None = None
     platform: str | None = None
     team_id: int | None = None
@@ -441,6 +449,12 @@ class CloakedDomainOut(ApiModel):
     domain: str
     website_id: int
     website_domain: str | None = None
+    niche_id: int | None = None
+    niche_name: str | None = None
+    country_id: int | None = None
+    country_name: str | None = None
+    language_id: int | None = None
+    language_name: str | None = None
     is_active: bool
     note: str | None
     created_at: datetime
@@ -622,9 +636,30 @@ class TrafficIngestRow(BaseModel):
     bounce_rate: float = 0
 
 
+class TrafficIngestPageRow(BaseModel):
+    """Traffic theo duong dan — de quy ve tac gia bai (F-G-01)."""
+
+    website_id: int
+    date: date
+    page_path: str = Field(min_length=1, max_length=2000)
+    host: str = ""
+    ga4_sessions: int = 0
+    ga4_users: int = 0
+    page_views: int = 0
+
+
 class TrafficIngestIn(BaseModel):
-    rows: list[TrafficIngestRow] = Field(min_length=1)
+    # Tong website theo ngay (nhu cu). Tool cu chi gui rows van chay.
+    rows: list[TrafficIngestRow] = []
+    # Theo duong dan. Khong gui thi traffic khong quy duoc ve ai.
+    pages: list[TrafficIngestPageRow] = []
     source: str = "ga4"
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if not self.rows and not self.pages:
+            raise ValueError("Cần ít nhất một dòng trong rows hoặc pages.")
+        return self
 
 
 class TrafficRecordOut(ApiModel):
@@ -645,6 +680,22 @@ class TrafficRecordOut(ApiModel):
     recorded_by_name: str | None = None
     note: str | None
     created_at: datetime
+
+
+class TrafficRecordPatchIn(BaseModel):
+    """F-G-09 — sua ban ghi traffic tay. Chi gui cot can doi."""
+
+    website_id: int | None = None
+    fanpage_id: int | None = None
+    post_id: int | None = None
+    slug: str | None = None
+    url: str | None = None
+    views: int | None = Field(default=None, ge=0)
+    topic: str | None = None
+    country_code: str | None = None
+    language_code: str | None = None
+    recorded_on: date | None = None
+    note: str | None = None
 
 
 class TrafficRecordIn(BaseModel):
@@ -738,6 +789,15 @@ class KpiRegistrationIn(BaseModel):
     user_id: int | None = None
 
 
+class KpiRegistrationPatchIn(BaseModel):
+    """F-G-10 — nhan vien sua dang ky cua minh khi con cho duyet."""
+
+    target_traffic: int | None = Field(default=None, ge=0)
+    desired_base_salary: float | None = Field(default=None, ge=0)
+    commitment: str | None = None
+    note: str | None = None
+
+
 class KpiApproveIn(BaseModel):
     approve: bool = True
     approved_target_traffic: int | None = None
@@ -761,6 +821,7 @@ class QueueItemOut(BaseModel):
         "lock_stale",
         "site_down",
         "status_request",
+        "limit_request",
         "explanation",
     ]
     label: str
@@ -889,6 +950,16 @@ class AttendanceIn(BaseModel):
     note: str | None = None
 
 
+class AttendancePatchIn(BaseModel):
+    """F-G-08 — sua mot ban ghi. Chi gui cot can doi; gio vao/ra doi thi tre/som tu tinh lai."""
+
+    check_in: time | None = None
+    check_out: time | None = None
+    status: AttStatus | None = None
+    work_days: float | None = Field(default=None, ge=0, le=1)
+    note: str | None = None
+
+
 class AttendanceSummaryOut(BaseModel):
     user_id: int
     user_name: str | None
@@ -1008,6 +1079,21 @@ class PayrollAdjustIn(BaseModel):
 
 class PayrollStatusIn(BaseModel):
     status: Literal["draft", "approved", "paid"]
+
+
+class StandardHoursIn(BaseModel):
+    work_days: float = Field(gt=0, le=31)
+    hours_per_day: float = Field(default=8.0, gt=0, le=24)
+    note: str | None = None
+
+
+class StandardHoursOut(BaseModel):
+    period: str
+    work_days: float
+    hours_per_day: float
+    note: str | None = None
+    # month = dat rieng cho thang; rule / config = dang dung mac dinh.
+    source: Literal["month", "rule", "config"]
 
 
 class SalaryRuleOut(ApiModel):

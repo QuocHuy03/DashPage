@@ -196,6 +196,23 @@ class VideoJob(Base, TimestampMixin):
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
 
+class MediaFile(Base):
+    """File da upload (F-G-02). De biet anh nao cua ai, va sau nay don file mo coi."""
+
+    __tablename__ = "media_files"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Duong dan tuong doi trong MEDIA_DIR, vd 2026/12/<uuid>.jpg — ten do server sinh.
+    path: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    original_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mime: Mapped[str] = mapped_column(String(40), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    uploaded_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+
 class SpyIdea(Base, TimestampMixin):
     """Bai dang cua page khac luu lai lam y tuong (Module 14). Chi metadata cong khai.
 

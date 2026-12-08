@@ -8,7 +8,9 @@ import {
   Plus,
   Search,
   Share2,
+  Tag,
   ThumbsUp,
+  Trash2,
 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -34,6 +36,7 @@ import { EmptyState } from "@/components/common/empty-state"
 import { useAction } from "@/hooks/use-action"
 import { ds, type SpyIdea } from "@/lib/data-source"
 import { qk } from "@/lib/query"
+import { atLeast, useAuth } from "@/stores/auth"
 import { nc, relative } from "@/lib/format"
 
 function NewIdeaDialog() {
@@ -215,7 +218,79 @@ function NewIdeaDialog() {
   )
 }
 
+/* F-14-08 — gan tag cam xuc / cu click / chu de. Backend chi cho leader tro len
+   (RequireLeader), nen nut chi hien voi leader+. */
+function TagDialog({ idea, onClose }: { idea: SpyIdea; onClose: () => void }) {
+  const [form, setForm] = useState({
+    topic: idea.topic ?? "",
+    core_emotion: idea.core_emotion ?? "",
+    click_trigger: idea.click_trigger ?? "",
+  })
+  const save = useAction({
+    run: () =>
+      ds.tagSpyIdea(idea.id, {
+        topic: form.topic.trim() || null,
+        core_emotion: form.core_emotion.trim() || null,
+        click_trigger: form.click_trigger.trim() || null,
+      }),
+    success: "Đã lưu tag.",
+    invalidate: [["spy"]],
+    onDone: onClose,
+  })
+  const fields = [
+    ["topic", "Chủ đề", "VD: sức khỏe, tình cảm"],
+    ["core_emotion", "Cảm xúc cốt lõi", "VD: tò mò, phẫn nộ, cảm động"],
+    ["click_trigger", "Cú click", "VD: bí mật, so sánh, cảnh báo"],
+  ] as const
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Gắn tag ý tưởng</DialogTitle>
+          <DialogDescription className="line-clamp-2">
+            {idea.title ?? idea.source_page_name}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          {fields.map(([key, label, ph]) => (
+            <div key={key} className="space-y-1.5">
+              <Label htmlFor={`tag-${key}`}>{label}</Label>
+              <Input
+                id={`tag-${key}`}
+                value={form[key]}
+                maxLength={60}
+                placeholder={ph}
+                onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+              />
+            </div>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button disabled={save.isPending} onClick={() => save.mutate()}>
+            {save.isPending ? "Đang lưu…" : "Lưu tag"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function IdeaCard({ idea }: { idea: SpyIdea }) {
+  const me = useAuth((s) => s.user)
+  const canTag = atLeast(me, "leader")
+  const [tagging, setTagging] = useState(false)
+  // F-G-11 — người mang ý tưởng về, hoặc quản lý. Backend kiểm lại.
+  const canDelete = !!me && (idea.captured_by_id === me.id || atLeast(me, "manager"))
+  const remove = useAction({
+    run: () => ds.deleteSpyIdea(idea.id),
+    success: "Đã xóa ý tưởng.",
+    invalidate: [["spy"]],
+  })
+
   return (
     <Card className="overflow-hidden">
       {idea.thumbnail_url ? (
@@ -274,18 +349,54 @@ function IdeaCard({ idea }: { idea: SpyIdea }) {
         </div>
         <div className="text-muted-foreground flex items-center justify-between gap-2 pt-1">
           <span>{idea.captured_at ? relative(idea.captured_at) : ""}</span>
-          {idea.source_url ? (
-            <a
-              href={idea.source_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:underline"
-            >
-              Mở bài <ExternalLink className="size-3" />
-            </a>
-          ) : null}
+          <span className="inline-flex items-center gap-2">
+            {idea.source_url ? (
+              <a
+                href={idea.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 hover:underline"
+              >
+                Mở bài <ExternalLink className="size-3" />
+              </a>
+            ) : null}
+            {canTag ? (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-6"
+                title="Gắn tag"
+                onClick={() => setTagging(true)}
+              >
+                <Tag className="size-3.5" />
+                <span className="sr-only">Gắn tag</span>
+              </Button>
+            ) : null}
+            {canDelete ? (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="text-critical hover:text-critical size-6"
+                title={
+                  idea.children_count > 0
+                    ? "Đã có hướng khai thác con, không xóa được"
+                    : "Xóa ý tưởng"
+                }
+                disabled={idea.children_count > 0 || remove.isPending}
+                onClick={() => {
+                  if (window.confirm(`Xóa ý tưởng "${idea.title ?? idea.source_page_name}"?`)) {
+                    remove.mutate()
+                  }
+                }}
+              >
+                <Trash2 className="size-3.5" />
+                <span className="sr-only">Xóa</span>
+              </Button>
+            ) : null}
+          </span>
         </div>
       </CardContent>
+      {tagging ? <TagDialog idea={idea} onClose={() => setTagging(false)} /> : null}
     </Card>
   )
 }

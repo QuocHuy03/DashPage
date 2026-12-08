@@ -51,6 +51,48 @@ class TrafficDaily(Base):
     synced_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
 
+class TrafficPageDaily(Base):
+    """Traffic GA4 theo tung duong dan mot ngay (F-G-01) — co so de quy traffic ve tac gia.
+
+    Khac traffic_daily: GA4 gop cac duong dan it truy cap vao '(other)' khi vuot
+    nguong, nen cong bang nay luon <= tong website. Tong website van doc o
+    traffic_daily; bang nay chi tra loi "phan nao cua ai".
+
+    post_id / fanpage_id / user_id / match do services/attribution.py dien, va duoc
+    dien LAI moi lan recompute — bai tao sau khi co traffic van nhan duoc so cu.
+    """
+
+    __tablename__ = "traffic_page_daily"
+    __table_args__ = (
+        Index("ix_tpd_date", "date"),
+        Index("ix_tpd_user_date", "user_id", "date"),
+    )
+
+    website_id: Mapped[int] = mapped_column(
+        ForeignKey("websites.id", ondelete="CASCADE"), primary_key=True
+    )
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    host: Mapped[str] = mapped_column(String(255), primary_key=True)
+    page_path: Mapped[str] = mapped_column(String(500), primary_key=True)
+
+    ga4_sessions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    ga4_users: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    page_views: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    post_id: Mapped[int | None] = mapped_column(
+        ForeignKey("posts.id", ondelete="SET NULL"), nullable=True
+    )
+    fanpage_id: Mapped[int | None] = mapped_column(
+        ForeignKey("fanpages.id", ondelete="SET NULL"), nullable=True
+    )
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    # post = khop slug bai trong he thong · slug_parse = doc tu duoi slug · none = khong quy duoc
+    match: Mapped[str] = mapped_column(String(12), default="none", nullable=False)
+    synced_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+
 class TrafficRecord(Base, TimestampMixin):
     """Ghi nhan traffic ads THU CONG theo tung link/bai (F-10-03, F-10-04).
 

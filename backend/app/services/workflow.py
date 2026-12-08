@@ -116,6 +116,19 @@ async def transition_post(
         post.reviewed_by_id = None
         post.reviewed_at = None
 
+    if to in ("approved", "rejected"):
+        from app.services import notify  # tranh vong import
+
+        await notify.notify_review(
+            db,
+            user_id=post.author_id,
+            actor=actor,
+            what=f'Bài "{post.title[:60]}"',
+            approved=to == "approved",
+            note=note,
+            href="/bai-viet",
+        )
+
     db.add(
         PostRevision(
             post_id=post.id,

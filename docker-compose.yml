@@ -36,6 +36,10 @@ services:
       ENABLE_SCHEDULER: "1"
       ENV: production
       DEBUG: "0"
+      # Anh upload (F-G-02). Nam tren volume rieng: build lai image khong mat anh.
+      MEDIA_DIR: /data/media
+    volumes:
+      - media:/data/media
     depends_on:
       db:
         condition: service_healthy
@@ -80,5 +84,6 @@ services:
 
 volumes:
   pgdata:
+  media:
   caddy_data:
   caddy_config:

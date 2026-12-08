@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import TZ, as_utc, local_day_bounds, now_utc, parse_period
-from app.models import Attendance, AttendanceLog, Explanation, User
+from app.models import Attendance, AttendanceLog, Explanation, StandardHours, User
 from app.services import config_store
 
 
@@ -35,6 +35,31 @@ async def shift_config(db: AsyncSession) -> dict:
         "grace": await config_store.get_int(db, "late_grace_minutes", 5),
         "hours": await config_store.get_float(db, "standard_hours_per_day", 8.0),
     }
+
+
+async def hours_per_day(db: AsyncSession, day: date, cfg: dict) -> float:
+    """So gio cong chuan cua ngay: thang co dat rieng (F-G-07) thi dung, khong thi cau hinh."""
+    row = await db.get(StandardHours, f"{day.year:04d}-{day.month:02d}")
+    return float(row.hours_per_day) if row is not None else float(cfg["hours"])
+
+
+def apply_times(row: Attendance, cfg: dict) -> Attendance:
+    """Tinh lai gio lam / phut tre / ve som tu gio vao-ra dang co tren row.
+
+    Dung cho cham cong tay va sua ban ghi (F-G-08), cung quy tac voi analyze_day.
+    Khong dong vao status / work_days — admin nhap tay hai cot do.
+    """
+    start = cfg["start"].hour * 60 + cfg["start"].minute
+    end = cfg["end"].hour * 60 + cfg["end"].minute
+    cin = row.check_in.hour * 60 + row.check_in.minute if row.check_in else None
+    cout = row.check_out.hour * 60 + row.check_out.minute if row.check_out else None
+
+    row.late_minutes = max(0, cin - start - int(cfg["grace"])) if cin is not None else 0
+    row.early_leave_minutes = max(0, end - cout) if cout is not None else 0
+    row.work_hours = (
+        round(max(0, cout - cin) / 60, 2) if cin is not None and cout is not None else 0.0
+    )
+    return row
 
 
 async def analyze_day(
@@ -105,7 +130,7 @@ async def analyze_day(
     else:
         hours = 0.0
     row.work_hours = round(hours, 2)
-    standard = float(cfg["hours"])
+    standard = await hours_per_day(db, day, cfg)
     row.work_days = round(min(1.0, hours / standard), 2) if standard else 0.0
     row.status = "late" if late > 0 else "present"
     row.source = "device"

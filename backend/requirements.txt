@@ -23,6 +23,10 @@ cryptography==46.0.3
 # --- tich hop ngoai ---
 httpx==0.28.1
 
+# --- noi dung bai (HTML) ---
+nh3==0.3.8
+markdown-it-py==4.3.0
+
 # --- cron ---
 apscheduler==3.11.0
 
