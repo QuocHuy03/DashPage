@@ -12,15 +12,28 @@ import { cn } from "@/lib/utils"
 /**
  * F-05-30 — mot `reason` tho cua backend doc ra khong hieu gi.
  *
- * "archived" va "suspended" la hai viec khac han nhau: mot cai la cat kho theo
- * ke hoach, cai kia la Meta chan. Hien chung cung mau xam thi nguoi doc lich su
- * khong phan biet duoc page nao bi nan.
+ * CAN THAN: khoa o day phai la gia tri THUC SU duoc ghi vao DB, khong phai chu
+ * trong ban mo ta tinh nang. Ban mo ta viet "archived / suspended" theo tu vung
+ * cua he thong CU; DashPage dung PageStatus `paused` / `restricted`. Lay y
+ * nguyen chu trong spec thi hai truong hop quan trong nhat — page bi cat kho va
+ * page bi Meta chan, ca hai deu di qua cascade F-05-29 — roi het vao nhanh du
+ * phong va hien "Thu hoi (paused)".
+ *
+ * Nguon cua danh sach nay: moi cho goi `holdings.remove(reason=...)` trong
+ * backend, cong voi `requested_status` ma cascade truyen vao.
  */
 const REASON: Record<string, { label: string; tone: string }> = {
-  archived: { label: "Lưu kho", tone: "border-warning/40 bg-warning/15 text-foreground" },
-  suspended: { label: "Đình chỉ", tone: "border-critical/40 bg-critical/10 text-critical" },
+  // cascade F-05-29: duyet yeu cau doi trang thai -> go nguoi dang cam
+  paused: { label: "Lưu kho", tone: "border-warning/40 bg-warning/15 text-foreground" },
+  restricted: { label: "Đình chỉ", tone: "border-critical/40 bg-critical/10 text-critical" },
+  removed: { label: "Page đã gỡ", tone: "border-border bg-muted text-muted-foreground" },
+  active: { label: "Mở lại", tone: "border-good/35 bg-good/10 text-good-fg dark:text-good" },
+  // cac duong go khac
+  deleted: { label: "Page bị xóa", tone: "border-critical/40 bg-critical/10 text-critical" },
   reassigned: { label: "Chuyển người", tone: "border-border bg-muted text-muted-foreground" },
   unassigned: { label: "Gỡ tay", tone: "border-border bg-muted text-muted-foreground" },
+  deactivated: { label: "Nhân sự nghỉ", tone: "border-border bg-muted text-muted-foreground" },
+  manual: { label: "Gỡ tay", tone: "border-border bg-muted text-muted-foreground" },
 }
 
 function ReasonBadge({ reason }: { reason: string | null }) {
